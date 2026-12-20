@@ -220,6 +220,57 @@ dialog select,dialog input{font-size:13.5px;margin:5px 0}dialog select option{ba
  dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:10px 10px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
  #toast{bottom:auto;top:46px}
 }
+
+
+/* ===== Liquid Glass (CSS-only, zero-dependency) =====
+   Applied ONLY to small floating surfaces (stage toolbar, dialogs, toast) so backdrop-filter
+   recomputes a tiny area while the canvas redraws. No SVG/WebGL refraction (GPU-heavy, Chromium-only). */
+#stage{position:relative}
+.stage-bar,dialog,#toast{
+ background:rgba(28,28,30,.55);
+ -webkit-backdrop-filter:blur(18px) saturate(170%) brightness(1.05);
+ backdrop-filter:blur(18px) saturate(170%) brightness(1.05);
+ border:1px solid rgba(255,255,255,.14);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.3),inset 0 0 20px rgba(255,255,255,.035),0 12px 32px rgba(0,0,0,.42);
+ isolation:isolate
+}
+.stage-bar::before,dialog::before,#toast::before{
+ content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+ background:linear-gradient(180deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.04) 36%,transparent 58%,rgba(255,255,255,.05) 100%)
+}
+.stage-bar{
+ position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;
+ height:38px;padding:0 8px;gap:3px;border-radius:12px;max-width:calc(100% - 24px)
+}
+#filmstrip:not([hidden])+.stage-bar{bottom:121px}
+.stage-bar .spacer{flex:0 0 8px}
+.stage-bar .sep{background:rgba(255,255,255,.14)}
+.stage-bar .seg-group{background:rgba(0,0,0,.24);border-color:rgba(255,255,255,.12)}
+.stage-bar .seg-group button{border-right-color:rgba(255,255,255,.1)}
+.stage-bar button{color:#e6e6e6;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.stage-bar .bar-btn.active{background:rgba(74,136,229,.32);border-color:rgba(120,170,245,.55);color:#fff}
+dialog{background:rgba(32,32,34,.72);border-radius:12px}
+#toast{background:rgba(24,24,26,.66);border-radius:10px}
+/* Crop / mask editing: keep the photo clear of the floating toolbar so bottom handles stay draggable */
+body.ws-crop #viewport,body.ws-mask #viewport{margin-bottom:62px}
+
+/* Fallbacks: user toggle, OS "reduce transparency", or no backdrop-filter support */
+body.no-glass .stage-bar,body.no-glass dialog,body.no-glass #toast{
+ -webkit-backdrop-filter:none;backdrop-filter:none;background:#262626;border-color:#3a3a3a;box-shadow:0 6px 20px rgba(0,0,0,.5)
+}
+body.no-glass .stage-bar::before,body.no-glass dialog::before,body.no-glass #toast::before{display:none}
+@media (prefers-reduced-transparency:reduce){
+ .stage-bar,dialog,#toast{-webkit-backdrop-filter:none;backdrop-filter:none;background:#262626}
+ .stage-bar::before,dialog::before,#toast::before{display:none}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .stage-bar,dialog,#toast{background:#262626}
+}
+@media(max-width:900px){
+ .stage-bar{bottom:8px;height:36px;padding:0 6px}
+ #filmstrip:not([hidden])+.stage-bar{bottom:101px}
+ body.ws-crop #viewport,body.ws-mask #viewport{margin-bottom:50px}
+}
 </style></head>
 <body>
 <header>
@@ -298,6 +349,7 @@ dialog select,dialog input{font-size:13.5px;margin:5px 0}dialog select option{ba
    <span class="sep"></span>
    <button id="gridBtn" class="bar-btn" title="切換構圖格線"><b data-i="gridline"></b><span>格線</span></button>
    <button id="clipBtn" class="bar-btn" title="過曝紅／死黑藍警示"><b data-i="warn"></b><span>過曝警示</span></button>
+   <button id="glassBtn" class="bar-btn" title="切換液態玻璃效果（關閉可省 GPU）"><b data-i="spark"></b><span>玻璃</span></button>
    <span class="spacer"></span>
    <button id="compare" class="bar-btn" title="左右分割對照"><b data-i="split"></b><span>分割對照</span></button>
    <button id="hold" class="bar-btn" title="按住檢視原圖"><b data-i="eye"></b><span>按住原圖</span></button>
@@ -2094,6 +2146,17 @@ $('gridBtn').onclick=()=>{
  $('gridBtn').querySelector('span').textContent=gridNames[gridMode]
  drawOverlay()
 }
+{
+ let off=false;try{off=localStorage.getItem('ys1glass')==='0'}catch{}
+ document.body.classList.toggle('no-glass',off)
+ $('glassBtn').classList.toggle('active',!off)
+}
+$('glassBtn').onclick=()=>{
+ let off=!document.body.classList.contains('no-glass')
+ document.body.classList.toggle('no-glass',off)
+ $('glassBtn').classList.toggle('active',!off)
+ try{localStorage.setItem('ys1glass',off?'0':'1')}catch{}
+}
 $('clipBtn').onclick=()=>{
  clipWarn=!clipWarn
  $('clipBtn').classList.toggle('active',clipWarn)
@@ -2232,6 +2295,8 @@ function setWorkspace(next){
   ws=next;mobView=next
   if(ws!=='mask')maskShow=-1
  }
+ document.body.classList.toggle('ws-crop',ws==='crop')
+ document.body.classList.toggle('ws-mask',ws==='mask')
  all('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.ws===ws))
  all('.mob-btn').forEach(b=>b.classList.toggle('active',b.dataset.m===(isMobile()?mobView:ws)))
  applyMobPane()

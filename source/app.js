@@ -689,6 +689,17 @@ $('gridBtn').onclick=()=>{
  $('gridBtn').querySelector('span').textContent=gridNames[gridMode]
  drawOverlay()
 }
+{
+ let off=false;try{off=localStorage.getItem('ys1glass')==='0'}catch{}
+ document.body.classList.toggle('no-glass',off)
+ $('glassBtn').classList.toggle('active',!off)
+}
+$('glassBtn').onclick=()=>{
+ let off=!document.body.classList.contains('no-glass')
+ document.body.classList.toggle('no-glass',off)
+ $('glassBtn').classList.toggle('active',!off)
+ try{localStorage.setItem('ys1glass',off?'0':'1')}catch{}
+}
 $('clipBtn').onclick=()=>{
  clipWarn=!clipWarn
  $('clipBtn').classList.toggle('active',clipWarn)
@@ -827,6 +838,8 @@ function setWorkspace(next){
   ws=next;mobView=next
   if(ws!=='mask')maskShow=-1
  }
+ document.body.classList.toggle('ws-crop',ws==='crop')
+ document.body.classList.toggle('ws-mask',ws==='mask')
  all('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.ws===ws))
  all('.mob-btn').forEach(b=>b.classList.toggle('active',b.dataset.m===(isMobile()?mobView:ws)))
  applyMobPane()
