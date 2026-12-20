@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<title>映色 ｜ 離線照片調色台</title><style>/*STYLE*/</style></head>
+<body>
+<header>
+ <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36"><g fill="currentColor"><path id="leaf" d="M17 2a16 16 0 0 1 14 6H16l-5 8z"/><use href="#leaf" transform="rotate(60 18 18)"/><use href="#leaf" transform="rotate(120 18 18)"/><use href="#leaf" transform="rotate(180 18 18)"/><use href="#leaf" transform="rotate(240 18 18)"/><use href="#leaf" transform="rotate(300 18 18)"/></g></svg>映色 <small>PHOTO LAB</small></div>
+ <span class="privacy"><i></i>離線運作・照片留在此瀏覽器</span>
+ <span class="spacer"></span>
+ <button id="undo" title="復原 Ctrl+Z" aria-label="復原"><b data-i="undo"></b>復原</button>
+ <button id="reset" title="重設所有調整"><b data-i="reset"></b>重設</button>
+ <button class="outline open"><b data-i="plus"></b>選照片</button>
+ <button class="outline batchBtn"><b data-i="stack"></b>批量</button>
+ <button class="primary export"><b data-i="out"></b>匯出</button>
+</header>
+<main>
+<section>
+ <div id="stage">
+  <div class="meta"><span id="filename"></span><span id="size"></span></div>
+  <div id="viewport"><div id="frame"><canvas id="original"></canvas><canvas id="edited"></canvas></div>
+   <div id="divider" hidden><span>‹ ›</span></div>
+   <div class="tag" id="tag" hidden>原圖</div>
+  </div>
+  <div class="bar">
+   <button id="minus" aria-label="縮小"><b data-i="minus"></b></button><button id="zoom" title="符合視窗">100%</button><button id="plus" aria-label="放大"><b data-i="plus"></b></button>
+   <span class="spacer"></span>
+   <button id="compare"><b data-i="split"></b>分割對照</button>
+   <button id="hold"><b data-i="eye"></b>按住原圖</button>
+  </div>
+ </div>
+ <div class="swatches"><div class="swatchTitle">主色色卡 <small>點色塊微調</small></div><div id="palette"></div></div>
+</section>
+<aside>
+ <nav><button id="library" class="active"><b data-i="grid"></b>濾鏡</button><button id="advance"><b data-i="edit"></b>進階</button><button id="store"><b data-i="save"></b>存預設</button></nav>
+ <div id="browse">
+  <div class="row tools"><input id="search" type="search" placeholder="搜尋 120 款濾鏡" aria-label="搜尋濾鏡"><button id="stars"><b data-i="heart"></b>收藏</button><button id="mine">我的</button></div>
+  <div class="row" id="cats"></div>
+  <div id="grid"></div>
+ </div>
+ <div id="advanced" hidden><div id="sub" class="row"></div><div id="controls"></div></div>
+ <div id="strength"><div class="row"><strong id="current"></strong><span class="spacer"></span>強度 <output id="amount"></output></div>
+ <input id="mix" type="range" min="0" max="150" value="100" aria-label="預設強度"></div>
+ <div class="mobile"><button class="outline open"><b data-i="plus"></b>選照片</button><button class="outline batchBtn"><b data-i="stack"></b>批量</button><button class="primary export"><b data-i="out"></b>匯出</button></div>
+</aside></main>
+<input hidden type=file id="file" accept=".jpg,.jpeg,.png,.nef,image/jpeg,image/png">
+<input hidden type=file id="rawfile" accept=".nef,application/octet-stream">
+<input hidden type=file id="photo" accept="image/jpeg,image/png">
+<input hidden type=file id="batchFiles" multiple accept=".jpg,.jpeg,.png,.nef,image/jpeg,image/png">
+<dialog id="modal"><form method="dialog"><button aria-label="關閉" class="close">×</button></form><div id="content"></div></dialog>
+<div id="toast" hidden role="status"></div>
+<div id="drop" hidden>放開以匯入照片</div>
+<script type="text/plain" id="worker">/*WORKER*/</script>
+<script>
+/*APP*/
+</script>
+</body></html>
