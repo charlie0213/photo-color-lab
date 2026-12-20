@@ -9,7 +9,12 @@ const paths={
  save:'M6 3h12v18l-6-4-6 4z',heart:'M12 21 4 13C-3 5 7-1 12 6 17-1 27 5 20 13Z',
  stack:'M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5M3 18l9 5 9-5',
  gridline:'M3 9h18M3 15h18M9 3v18M15 3v18M3 3h18v18H3z',
- warn:'M12 3 2 20h20L12 3Zm0 6v5m0 3h.01'
+ warn:'M12 3 2 20h20L12 3Zm0 6v5m0 3h.01',
+ sun:'M12 3v2m0 14v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M3 12h2m14 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+ palette:'M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h6a3 3 0 0 0 3-3 6 6 0 0 0-9-6Z',
+ spark:'M12 3 14.2 9.8 21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z',
+ layers:'M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5M3 18l9 5 9-5',
+ crop:'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2'
 }
 const icon=k=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'
 all('[data-i]').forEach(b=>b.innerHTML=icon(b.dataset.i))
@@ -19,7 +24,7 @@ function btn(label,fn,parent,cls=''){
 function read(k){try{return JSON.parse(localStorage.getItem('ys1'+k))||[]}catch{return []}}
 function write(k,v){try{localStorage.setItem('ys1'+k,JSON.stringify(v));return true}catch{toast('此瀏覽器無法永久儲存，僅本次有效。');return false}}
 let mine=read('mine'),stars=read('stars'),cat='全部',state={p:blank(),name:'原色'},historyList=[],savedURL
-let worker,ready=false,busy=false,seq=0,pending=false,drawing=false,details=false,tab='光線',localIndex=-1,maskIndex=-1,maskShow=-1,clipWarn=false,gridMode=0,histogram,colors=[],mask=false
+let worker,ready=false,busy=false,seq=0,pending=false,drawing=false,ws='looks',localIndex=-1,maskIndex=-1,maskShow=-1,clipWarn=false,gridMode=0,histogram,colors=[],mask=false
 let dims,baseName,zoom=1,dx=0,dy=0,split=false,pos=.5,press=false,toastTimer,demo,loadTimer,frameBox={left:0,top:0,w:1,h:1}
 function normalizeP(raw){
  let b=blank(),r=copy(raw||{})
@@ -63,7 +68,7 @@ function apply(item,resetAll=false){
 function sync(){
  $('undo').disabled=!historyList.length;$('current').textContent=state.name;$('mix').value=P().mix;$('amount').textContent=P().mix+'%'
  all('.look').forEach(b=>b.classList.toggle('active',b.title===state.name))
- if(details)panel()
+ if(ws!=='looks')panel()
  place()
  draw()
 }
@@ -164,7 +169,7 @@ async function load(file){
   worker?.terminate();ready=false;document.querySelector('aside').inert=true;worker=new Worker(workerURL);worker.onmessage=onResult
   worker.onerror=e=>{ready=false;fail(e.message||'背景處理已停止，請重新選取照片或換用桌機。')}
   loadTimer=setTimeout(()=>{worker.terminate();fail('解碼逾時。')},90000)
-  $('palette').replaceChildren();$('original').width=$('edited').width=1
+  $('palette')?.replaceChildren();$('original').width=$('edited').width=1
   baseName=file.name.replace(/\.[^.]*$/,'')
   $('filename').textContent=file===demo?'示範照片  /  水巷日光':file.name
   $('size').textContent='讀取中'
@@ -297,7 +302,7 @@ function place(){
  Object.assign($('frame').style,{width:w+'px',height:h+'px',left:left+'px',top:top+'px',transform:tf,transformOrigin:'center center'})
  frameBox={left:(A-dispW)/2+dx,top:(B-dispH)/2+dy,w:dispW,h:dispH}
  $('zoom').textContent=Math.round(zoom*100)+'%'
- let inCrop=details&&tab==='裁切'
+ let inCrop=ws==='crop'
  let cl=inCrop?0:(c.x||0)*100,ct=inCrop?0:(c.y||0)*100,cr=inCrop?0:(1-(c.x||0)-(c.w??1))*100,cb=inCrop?0:(1-(c.y||0)-(c.h??1))*100
  let splitPct=Math.min(100,Math.max(0,(pos*A-left)/w*100))
  $('edited').style.clipPath=split?'inset('+ct+'% '+cr+'% '+cb+'% '+Math.max(cl,splitPct)+'%)':(cl||ct||cr||cb?'inset('+ct+'% '+cr+'% '+cb+'% '+cl+'%)':'none')
@@ -315,7 +320,7 @@ function drawOverlay(){
  let ctx=ov.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,A,B)
  if(!dims)return
  let {left:fx,top:fy,w:fw,h:fh}=frameBox,c=P().crop||blank().crop
- let inCrop=details&&tab==='裁切',inMask=details&&tab==='遮罩'
+ let inCrop=ws==='crop',inMask=ws==='mask'
  let gx=fx+(c.x||0)*fw,gy=fy+(c.y||0)*fh,gw=(c.w??1)*fw,gh=(c.h??1)*fh
  if(gridMode>0||inCrop){
   let gm=gridMode>0?gridMode:1
@@ -375,7 +380,7 @@ const gridNames=['格線','三分法','黃金比例','十字','對角線']
 $('gridBtn').onclick=()=>{
  gridMode=(gridMode+1)%5
  $('gridBtn').classList.toggle('active',gridMode>0)
- $('gridBtn').lastChild.textContent=gridNames[gridMode]
+ $('gridBtn').querySelector('span').textContent=gridNames[gridMode]
  drawOverlay()
 }
 $('clipBtn').onclick=()=>{
@@ -402,14 +407,14 @@ area.onpointerdown=e=>{
  let r=area.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top
  let {left:fx,top:fy,w:fw,h:fh}=frameBox
  dragMode=null;dragStart=null
- if(details&&tab==='裁切'&&ptr.size===1){
+ if(ws==='crop'&&ptr.size===1){
   let c=P().crop,gx=fx+c.x*fw,gy=fy+c.y*fh,gw=c.w*fw,gh=c.h*fh
   let hits=[['tl',gx,gy],['tr',gx+gw,gy],['bl',gx,gy+gh],['br',gx+gw,gy+gh],['t',gx+gw/2,gy],['b',gx+gw/2,gy+gh],['l',gx,gy+gh/2],['r',gx+gw,gy+gh/2]]
   for(let [k,hx,hy] of hits)if(hitDist(px,py,hx,hy)){dragMode='crop:'+k;break}
   if(!dragMode&&px>gx&&px<gx+gw&&py>gy&&py<gy+gh)dragMode='crop:move'
   if(dragMode){remember();dragStart={px,py,c:copy(c)};return}
  }
- if(details&&tab==='遮罩'&&maskIndex>=0&&P().masks[maskIndex]&&ptr.size===1){
+ if(ws==='mask'&&maskIndex>=0&&P().masks[maskIndex]&&ptr.size===1){
   let m=P().masks[maskIndex]
   if(m.type==='linear'){
    if(hitDist(px,py,fx+m.x1*fw,fy+m.y1*fh))dragMode='mask:p1'
@@ -481,33 +486,48 @@ area.onpointermove=e=>{
 area.onlostpointercapture=area.onpointercancel=area.onpointerup=e=>{ptr.delete(e.pointerId);dragMode=null;dragStart=null}
 const hex=c=>'#'+c.map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()
 function swatches(){
- let el=$('palette');el.replaceChildren()
+ let el=$('palette');if(!el)return
+ el.replaceChildren()
  colors.forEach(c=>{
   const b=btn(hex(c),()=>{
-   
    localIndex=P().local.findIndex(l=>!l.h&&!l.l&&!l.s&&!l.power&&!l.fixed)
    let l=makeLayer(c)
    if(localIndex<0){
     if(P().local.length>=12)return toast('最多 12 個色域，請先移除一個。')
     localIndex=P().local.push(l)-1
    }else P().local[localIndex]=l
-   tab='色卡';toggle(true)
+   accOpen['主色色卡']=true;setWorkspace('color')
   },el)
   b.style.background=hex(c);b.style.color=c[0]*.21+c[1]*.72+c[2]*.07>147?'#161718':'white'
   b.title='調整 '+hex(c)
  })
 }
-function toggle(v){
- details=v;$('advanced').hidden=!v;$('browse').hidden=v;document.querySelector('aside').classList.toggle('detail',v)
- $('library').classList.toggle('active',!v);$('advance').classList.toggle('active',v)
- if(v)panel()
- else{maskShow=-1;draw()}
+const wsTitles={looks:'濾鏡庫',light:'光影與曲線',color:'色彩與分級',detail:'細節與質感',mask:'局部遮色片',crop:'裁切與校正'}
+const accOpen={'直方圖':true,'基本光線':true,'色調曲線':false,'白平衡與彩度':true,'主色色卡':true,'HSL 八色混合':false,'色彩分級（三色輪）':false,'質感與銳利':true,'暗角（Vignette）':true,'底片顆粒（Film Grain）':true,'裁切比例與校正':true,'旋轉、翻轉與格線':true}
+function setWorkspace(next){
+ ws=next
+ $('wsTitle').textContent=wsTitles[ws]||'Photo Lab'
+ all('.rail-btn').forEach(b=>b.classList.toggle('active',b.dataset.ws===ws))
+ $('browse').hidden=ws!=='looks'
+ $('controls').hidden=ws==='looks'
+ if(ws!=='mask'){maskShow=-1}
+ if(ws!=='looks')panel()
  place()
+ draw()
 }
-$('library').onclick=()=>toggle(false);$('advance').onclick=()=>toggle(!details)
-let root=$('controls'),color=1,wheel=0
+function toggle(v){setWorkspace(v?'color':'looks')}
+all('.rail-btn').forEach(b=>b.onclick=()=>setWorkspace(b.dataset.ws))
+let root=$('controls'),curBox=root,color=1,wheel=0
+function accSection(title,defaultOpen=true){
+ let open=title in accOpen?accOpen[title]:defaultOpen
+ let d=document.createElement('details');d.className='acc';if(open)d.open=true
+ d.ontoggle=()=>{accOpen[title]=d.open}
+ let s=document.createElement('summary');s.textContent=title;d.append(s)
+ let b=document.createElement('div');b.className='acc-body';d.append(b)
+ root.append(d);curBox=b;return b
+}
 function slider(name,obj,key,min=-100,max=100,on=()=>{}){
- let label=document.createElement('label');label.className='slider';root.append(label)
+ let label=document.createElement('label');label.className='slider';curBox.append(label)
  label.innerHTML='<span>'+name+'</span><input aria-label="'+name+'" type="range" min="'+min+'" max="'+max+'"><output></output>'
  let input=label.children[1],out=label.lastChild
  let fmt=v=>key==='ev'?(v/100).toFixed(2):v
@@ -515,15 +535,15 @@ function slider(name,obj,key,min=-100,max=100,on=()=>{}){
  track(input,v=>{obj[key]=v;out.textContent=fmt(v);on()})
  return ()=>{input.value=obj[key];out.textContent=fmt(obj[key])}
 }
-function row(){let div=document.createElement('div');div.className='row scroll';root.append(div);return div}
-function hint(text){let p=document.createElement('p');p.textContent=text;root.append(p)}
+function row(){let div=document.createElement('div');div.className='row scroll';curBox.append(div);return div}
+function hint(text){let p=document.createElement('p');p.className='hint-txt';p.textContent=text;curBox.append(p)}
 function graph(id,w,h){
- let c=document.createElement('canvas');c.width=w;c.height=h;c.id=id;root.append(c);return c
+ let c=document.createElement('canvas');c.width=w;c.height=h;c.id=id;curBox.append(c);return c
 }
 function plotHist(){
  if(!$('hist')||!histogram)return
  let ctx=$('hist').getContext('2d'),max=Math.max(...histogram)||1
- ctx.clearRect(0,0,512,120);ctx.fillStyle='#e89b48'
+ ctx.clearRect(0,0,512,120);ctx.fillStyle='#e8a14c'
  histogram.forEach((v,i)=>ctx.fillRect(i*2,120,2,-116*Math.sqrt(v/max)))
 }
 function point(e,c){let r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
@@ -538,7 +558,7 @@ function curveUI(p){
   for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(i*150,0);ctx.lineTo(i*150,300);ctx.moveTo(0,75*i);ctx.lineTo(600,i*75);ctx.stroke()}
   ctx.beginPath();ctx.strokeStyle='rgba(255,255,255,0.22)';ctx.moveTo(0,300);ctx.lineTo(600,0);ctx.stroke()
   let ys=p.curve.map((d,i)=>i/4+d/255)
-  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#f4ad61';ctx.lineWidth=4
+  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#f4b86b';ctx.lineWidth=4
   for(let x=0;x<=600;x++)ctx.lineTo(x,(1-spline(ys,x/600))*300)
   ctx.stroke()
   ys.forEach((y,i)=>{ctx.beginPath();ctx.arc(i*150,300-y*300,10,0,7);ctx.fill()})
@@ -567,18 +587,19 @@ function addFive(p){
   localIndex=p.local.length
   p.local.push(...colors.map(c=>({...makeLayer(c),fixed:true})))
   panel()
- },root,'outline')
- b.style.width='100%'
+ },curBox,'outline')
+ b.style.width='100%';b.style.marginTop='6px'
 }
 function localUI(p){
- if(!p.local.length){hint('點照片下方任一色塊微調，也可一次鎖定五個來源色。');addFive(p);return}
+ let pal=document.createElement('div');pal.id='palette';curBox.append(pal);swatches()
+ if(!p.local.length){hint('點擊上方五色色卡任一色塊即可針對該色域微調，或一鍵鎖定五色。');addFive(p);return}
  if(localIndex<0||!p.local[localIndex])localIndex=p.local.length-1
  let l=p.local[localIndex],c=l.rgb
- if(p.local.length>1){let line=row();p.local.forEach((x,i)=>{let b=btn(String(i+1),()=>{localIndex=i;panel()},line,i===localIndex?'active':'');b.style.borderBottom='4px solid '+hex(x.rgb);if(i===localIndex)line.scrollLeft=b.offsetLeft-line.offsetLeft-60})}
- let bar=row();bar.innerHTML='<input aria-label="鎖定來源" readonly id="hex" value="'+hex(c)+'" style="border-left:22px solid '+hex(c)+'">'
+ if(p.local.length>1){let line=row();p.local.forEach((x,i)=>{let b=btn(String(i+1),()=>{localIndex=i;panel()},line,i===localIndex?'active':'');b.style.borderBottom='3px solid '+hex(x.rgb)})}
+ let bar=row();bar.innerHTML='<input aria-label="鎖定來源" readonly id="hex" value="'+hex(c)+'" style="border-left:18px solid '+hex(c)+'">'
  $('hex').onclick=()=>$('hex').select()
- btn('複製',async()=>{try{await navigator.clipboard.writeText(hex(c));toast('已複製 '+hex(c))}catch{$('hex').focus();$('hex').select();toast('色碼已選取，請長按或按 Ctrl+C 複製')}},bar,'outline')
- let maskBtn=btn('按住範圍',null,bar,'outline');maskBtn.id='mask'
+ btn('複製',async()=>{try{await navigator.clipboard.writeText(hex(c));toast('已複製 '+hex(c))}catch{$('hex').focus();$('hex').select();toast('色碼已選取')}},bar,'outline')
+ let maskBtn=btn('範圍',null,bar,'outline');maskBtn.id='mask'
  held(maskBtn,v=>{if(mask!==v){mask=v;draw()}})
  slider('色相',l,'h',-180,180);slider('飽和度',l,'s');slider('亮度',l,'l');slider('影響範圍',l,'range',1,100)
  let mapping=row()
@@ -593,33 +614,30 @@ function localUI(p){
  }
  $('targetColor').onchange=()=>started=false
  btn('重設此色',()=>{remember();p.local[localIndex]={...makeLayer(c),fixed:l.fixed};sync()},mapping,'outline')
- let line=row()
- btn('移除此色',()=>{remember();p.local.splice(localIndex,1);localIndex=-1;sync()},line,'outline')
- btn('完成',()=>toggle(false),line,'primary')
- hint('鎖定來源色，按色域調整，不辨識物件。近灰色主要調亮度。自訂色票可依序點選編號，設定各自的目標色與強度。')
+ btn('移除此色',()=>{remember();p.local.splice(localIndex,1);localIndex=-1;sync()},mapping,'outline')
  addFive(p)
 }
 function cropUI(p){
  let c=p.crop||(p.crop=blank().crop)
- let t1=document.createElement('div');t1.className='sec-title';t1.textContent='裁切比例';root.append(t1)
- let rRow=document.createElement('div');rRow.className='chip-row';root.append(rRow)
+ accSection('裁切比例與校正',true)
+ let rRow=document.createElement('div');rRow.className='chip-row';curBox.append(rRow)
  ;[['free','自由'],['orig','原圖'],['1:1','1:1'],['4:5','4:5'],['3:2','3:2'],['16:9','16:9'],['9:16','9:16']].forEach(([val,lbl])=>{
   btn(lbl,()=>{remember();c.ratio=val;applyCropRatio(c,val);place();panel()},rRow,c.ratio===val?'active':'')
  })
  slider('水平校正 °',c,'angle',-45,45,()=>place())
- let t2=document.createElement('div');t2.className='sec-title';t2.textContent='旋轉與翻轉';root.append(t2)
- let gRow=document.createElement('div');gRow.className='chip-row';root.append(gRow)
+ hint('直接在畫布上拖動裁切框四角、邊緣或框內移動；水平校正會自動微幅縮放避開黑邊。')
+ accSection('旋轉、翻轉與格線',true)
+ let gRow=document.createElement('div');gRow.className='chip-row';curBox.append(gRow)
  btn('↺ 左轉 90°',()=>{remember();c.rot=((c.rot||0)+270)%360;place()},gRow)
  btn('↻ 右轉 90°',()=>{remember();c.rot=((c.rot||0)+90)%360;place()},gRow)
  btn('⇄ 水平翻轉',()=>{remember();c.flipH=!c.flipH;place();panel()},gRow,c.flipH?'active':'')
  btn('⇅ 垂直翻轉',()=>{remember();c.flipV=!c.flipV;place();panel()},gRow,c.flipV?'active':'')
  btn('重設裁切',()=>{remember();p.crop=blank().crop;place();panel()},gRow)
- let t3=document.createElement('div');t3.className='sec-title';t3.textContent='構圖格線';root.append(t3)
- let grRow=document.createElement('div');grRow.className='chip-row';root.append(grRow)
+ let t3=document.createElement('div');t3.className='sec-title';t3.textContent='構圖格線';curBox.append(t3)
+ let grRow=document.createElement('div');grRow.className='chip-row';curBox.append(grRow)
  ;['無','三分法','黃金比例','十字','對角線'].forEach((lbl,i)=>{
-  btn(lbl,()=>{gridMode=i;$('gridBtn').classList.toggle('active',i>0);$('gridBtn').lastChild.textContent=gridNames[i];drawOverlay();panel()},grRow,gridMode===i?'active':'')
+  btn(lbl,()=>{gridMode=i;$('gridBtn').classList.toggle('active',i>0);$('gridBtn').querySelector('span').textContent=gridNames[i];drawOverlay();panel()},grRow,gridMode===i?'active':'')
  })
- hint('直接在照片上拖動橘色裁切框四角、邊緣或框內移動。水平校正會自動微幅放大避開黑邊，匯出時完整套用。')
 }
 function makeShapeMask(type){
  if(type==='linear')return {type:'linear',x1:.5,y1:.12,x2:.5,y2:.62,feather:50,invert:false,ev:0,contrast:0,shadow:0,high:0,temp:0,tint:0,sat:0}
@@ -628,26 +646,27 @@ function makeShapeMask(type){
 }
 function maskUI(p){
  if(!Array.isArray(p.masks))p.masks=[]
- let addRow=document.createElement('div');addRow.className='chip-row';root.append(addRow)
+ accSection('遮色片圖層',true)
+ let addRow=document.createElement('div');addRow.className='chip-row';curBox.append(addRow)
  ;[['linear','＋ 線性漸層'],['radial','＋ 徑向橢圓'],['rect','＋ 矩形遮罩']].forEach(([tp,lbl])=>{
   btn(lbl,()=>{
    if(p.masks.length>=8)return toast('最多疊加 8 個遮色片。')
    remember();maskIndex=p.masks.push(makeShapeMask(tp))-1;place();panel();draw()
   },addRow)
  })
- if(!p.masks.length){hint('新增線性漸層、徑向橢圓或矩形遮色片後，可直接在照片上拖動控制點，並對遮罩區域做獨立細調。');return}
+ if(!p.masks.length){hint('點上方按鈕新增遮色片，即可在畫布拖動控制點並對遮罩區域做獨立細調。');return}
  if(maskIndex<0||!p.masks[maskIndex])maskIndex=p.masks.length-1
  let m=p.masks[maskIndex]
- let listRow=document.createElement('div');listRow.className='chip-row';root.append(listRow)
+ let listRow=document.createElement('div');listRow.className='chip-row';curBox.append(listRow)
  const typeName={linear:'線性',radial:'橢圓',rect:'矩形'}
  p.masks.forEach((it,i)=>btn((i+1)+'. '+typeName[it.type],()=>{maskIndex=i;place();panel()},listRow,i===maskIndex?'active':''))
- let actRow=document.createElement('div');actRow.className='chip-row';root.append(actRow)
+ let actRow=document.createElement('div');actRow.className='chip-row';curBox.append(actRow)
  let showBtn=btn('按住顯示紅罩',null,actRow,'outline')
  held(showBtn,v=>{maskShow=v?maskIndex:-1;draw()})
- btn(m.invert?'已反轉遮罩':'反轉遮罩',()=>{remember();m.invert=!m.invert;draw();panel()},actRow,m.invert?'active':'')
- btn('移除此遮罩',()=>{remember();p.masks.splice(maskIndex,1);maskIndex=p.masks.length-1;maskShow=-1;place();panel();draw()},actRow)
+ btn(m.invert?'已反轉':'反轉遮罩',()=>{remember();m.invert=!m.invert;draw();panel()},actRow,m.invert?'active':'')
+ btn('移除',()=>{remember();p.masks.splice(maskIndex,1);maskIndex=p.masks.length-1;maskShow=-1;place();panel();draw()},actRow)
  if(m.type!=='linear')slider('羽化',m,'feather',0,100)
- let t=document.createElement('div');t.className='sec-title';t.textContent='遮罩區域獨立細調';root.append(t)
+ accSection('遮罩區域獨立細調',true)
  slider('曝光 EV',m,'ev',-200,200)
  slider('對比',m,'contrast')
  slider('陰影',m,'shadow')
@@ -655,44 +674,43 @@ function maskUI(p){
  slider('色溫',m,'temp')
  slider('色偏',m,'tint')
  slider('飽和度',m,'sat')
- hint('在畫布上拖動橘色圓點即可調整漸層方向、中心與大小。按住「顯示紅罩」可檢視實際影響範圍。')
+ hint('在畫布上拖動橘色圓點調整範圍；按住「顯示紅罩」檢視實際影響區。')
 }
-for(let n of ['光線','白平衡','裁切','遮罩','細節','曲線','HSL','色輪','色卡','直方圖'])btn(n,()=>{tab=n;maskShow=-1;place();panel();draw()},$('sub'))
 function panel(){
- root.replaceChildren();root.scrollTop=0
- all('#sub button').forEach(b=>{b.classList.toggle('active',b.textContent===tab);if(b.textContent===tab)$('sub').scrollLeft=b.offsetLeft-$('sub').offsetLeft-80})
+ let prevScroll=root.scrollTop
+ root.replaceChildren()
  let p=P()
- switch(tab){
-  case '光線':
-   slider('曝光 EV',p,'ev',-200,200);slider('亮度',p,'light');slider('對比',p,'contrast');slider('陰影',p,'shadow');slider('高光',p,'high');slider('飽和度',p,'sat');slider('去朦朧',p,'dehaze');break
-  case '白平衡':
-   slider('色溫',p,'temp');slider('色偏',p,'tint');hint('色溫由冷至暖，色偏由綠至洋紅。RAW 以相機白平衡解碼，再微調 RGB。');break
-  case '裁切':cropUI(p);break
-  case '遮罩':maskUI(p);break
-  case '細節':{
-   let t1=document.createElement('div');t1.className='sec-title';t1.textContent='質感與銳利';root.append(t1)
-   slider('清晰度',p,'clarity');slider('銳化',p,'sharpen',0,100)
-   let t2=document.createElement('div');t2.className='sec-title';t2.textContent='暗角（Vignette）';root.append(t2)
-   slider('暗角強度',p,'vignette');slider('暗角範圍',p,'vigMid',0,100);slider('暗角羽化',p,'vigFeather',0,100)
-   let t3=document.createElement('div');t3.className='sec-title';t3.textContent='底片顆粒（Film Grain）';root.append(t3)
-   slider('顆粒強度',p,'grain',0,60);slider('顆粒粗細',p,'grainSize',0,100);slider('粗糙度',p,'grainRough',0,100)
-   break
-  }
-  case '曲線':curveUI(p);break
-  case 'HSL':{
-   let bar=row()
-   ;[...'紅橙黃綠青藍紫洋'].forEach((n,i)=>{
-    let b=btn(n,()=>{color=i;panel()},bar,i===color?'active':'')
-    b.innerHTML='<span style="background:hsl('+[0,30,60,120,182,220,270,322][i]+' 70% 52%)"></span>'+n
-    if(i===color)bar.scrollLeft=b.offsetLeft-bar.offsetLeft-80
-   })
-   slider('色相',p.hsl,3*color,-60,60);slider('飽和度',p.hsl,3*color+1);slider('明度',p.hsl,3*color+2);break
-  }
-  case '色輪':wheelUI(p);break
-  case '色卡':localUI(p);break
-  case '直方圖':graph('hist',512,120);plotHist();hint('sRGB 預覽亮度分布，左暗右亮。縱軸使用平方根刻度。');break
+ if(ws==='light'){
+  accSection('直方圖',true);graph('hist',512,120);plotHist()
+  accSection('基本光線',true)
+  slider('曝光 EV',p,'ev',-200,200);slider('亮度',p,'light');slider('對比',p,'contrast')
+  slider('陰影',p,'shadow');slider('高光',p,'high');slider('去朦朧',p,'dehaze')
+  accSection('色調曲線',false);curveUI(p)
+ }else if(ws==='color'){
+  accSection('白平衡與彩度',true)
+  slider('色溫',p,'temp');slider('色偏',p,'tint');slider('飽和度',p,'sat')
+  accSection('主色色卡',true);localUI(p)
+  accSection('HSL 八色混合',false)
+  let bar=row()
+  ;[...'紅橙黃綠青藍紫洋'].forEach((n,i)=>{
+   let b=btn(n,()=>{color=i;panel()},bar,i===color?'active':'')
+   b.innerHTML='<span style="background:hsl('+[0,30,60,120,182,220,270,322][i]+' 70% 52%)"></span>'+n
+  })
+  slider('色相',p.hsl,3*color,-60,60);slider('飽和度',p.hsl,3*color+1);slider('明度',p.hsl,3*color+2)
+  accSection('色彩分級（三色輪）',false);wheelUI(p)
+ }else if(ws==='detail'){
+  accSection('質感與銳利',true)
+  slider('清晰度',p,'clarity');slider('銳化',p,'sharpen',0,100)
+  accSection('暗角（Vignette）',true)
+  slider('暗角強度',p,'vignette');slider('暗角範圍',p,'vigMid',0,100);slider('暗角羽化',p,'vigFeather',0,100)
+  accSection('底片顆粒（Film Grain）',true)
+  slider('顆粒強度',p,'grain',0,60);slider('顆粒粗細',p,'grainSize',0,100);slider('粗糙度',p,'grainRough',0,100)
+ }else if(ws==='mask'){
+  maskUI(p)
+ }else if(ws==='crop'){
+  cropUI(p)
  }
- if(!['色卡','裁切','遮罩'].includes(tab))hint('強度控制整體風格與進階參數；裁切、遮罩、暗角與顆粒獨立套用。')
+ root.scrollTop=prevScroll
 }
 all('.export').forEach(b=>b.onclick=()=>{
  if(!ready||busy)return toast(busy?'請先等候照片讀取或輸出完成。':'請重新選取照片。')
