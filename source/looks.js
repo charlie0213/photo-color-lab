@@ -1,5 +1,13 @@
 function blank(){
- return {mix:100,ev:0,light:0,contrast:0,temp:0,tint:0,shadow:0,high:0,sat:0,grain:0,curve:[0,0,0,0,0],wheels:[[215,0],[30,0],[25,0]],hsl:Array(24).fill(0),local:[]}
+ return {
+  mix:100,ev:0,light:0,contrast:0,temp:0,tint:0,shadow:0,high:0,sat:0,
+  dehaze:0,clarity:0,sharpen:0,
+  vignette:0,vigMid:50,vigFeather:60,
+  grain:0,grainSize:35,grainRough:50,
+  crop:{x:0,y:0,w:1,h:1,angle:0,rot:0,flipH:false,flipV:false,ratio:'free'},
+  masks:[],
+  curve:[0,0,0,0,0],wheels:[[215,0],[30,0],[25,0]],hsl:Array(24).fill(0),local:[]
+ }
 }
 const series=['日系透明感','復古底片','山海花草','自然人像','光影電影','黑白暗房','經典膠片','霓虹夜景','美食咖啡','風格實驗']
 const library=[{name:'原色',cat:'全部',p:blank()}]

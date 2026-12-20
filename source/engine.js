@@ -8,10 +8,47 @@ function spline(values,x){
  let v=i?a-values[i-1]:d,w=i===3?d:values[i+2]-b
  return a+(b-a)*t*t*(3-2*t)+(v*d>0?2*v*d/(v+d):0)*t*(1-t)**2-(w*d>0?2*w*d/(w+d):0)*t*t*(1-t)
 }
-function render(src,p,width,offset=0,mask=false){
+function smoothstep(e0,e1,x){
+ if(e1<=e0)return x>=e1?1:0
+ let t=clamp((x-e0)/(e1-e0))
+ return t*t*(3-2*t)
+}
+function hash2(x,y){
+ let z=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)
+ z=Math.imul(z^(z>>>13),1274126177)
+ return ((z^(z>>>16))>>>0)/4294967295
+}
+function maskWeight(m,nx,ny){
+ let a=0
+ if(m.type==='linear'){
+  let dx=m.x2-m.x1,dy=m.y2-m.y1,d2=dx*dx+dy*dy
+  if(d2<1e-6)a=0
+  else{
+   let t=((nx-m.x1)*dx+(ny-m.y1)*dy)/d2
+   a=1-smoothstep(0,1,t)
+  }
+ }else if(m.type==='radial'){
+  let rx=Math.max(.02,m.rx||.25),ry=Math.max(.02,m.ry||.25)
+  let dist=Math.hypot((nx-m.cx)/rx,(ny-m.cy)/ry)
+  let f=Math.max(.02,(m.feather??50)/100)
+  a=1-smoothstep(Math.max(0,1-f),1+f*.5,dist)
+ }else if(m.type==='rect'){
+  let rx=Math.max(.02,m.rx||.25),ry=Math.max(.02,m.ry||.25)
+  let qx=Math.abs(nx-m.cx)-rx,qy=Math.abs(ny-m.cy)-ry
+  let d=Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)
+  let f=Math.max(.005,(m.feather??30)/100*Math.min(rx,ry))
+  a=1-smoothstep(-f,f,d)
+ }
+ return m.invert?1-a:a
+}
+function render(src,p,width,offset=0,mask=false,extra=null){
  const raw=src instanceof Uint16Array,step=raw?3:4,f=raw?1/65535:1/255
- const out=new Uint8ClampedArray(src.length/step*4),mix=p.mix/100
+ const totalPx=src.length/step,rows=Math.max(1,Math.round(totalPx/width))
+ const out=new Uint8ClampedArray(totalPx*4),mix=(p.mix??100)/100
+ const row0=extra?.row0??Math.floor(offset/width),totalH=extra?.totalH??rows
+ const clipWarn=!!extra?.clipWarn,maskShow=extra?.maskShow??-1
  const lut=new Float32Array(4097),bands=new Float32Array(361*3),edges=[0,30,60,120,182,220,270,322,360]
+ const dehaze=p.dehaze||0
  let points=p.curve.map((x,i)=>i*.25+x/255)
  for(let i=0;i<=4096;i++){
   let y=i/4096,t=y
@@ -21,7 +58,13 @@ function render(src,p,width,offset=0,mask=false){
    if(p.ev>0){let shoulder=Math.min(.3,p.ev*.003);if(t>1-shoulder)t=1-shoulder*Math.exp(-(t-1+shoulder)/shoulder)}
   }
   let arc=t*(1-t)
-  lut[i]=spline(points,t)+arc*(.013*p.light+.018*p.contrast*(t-.5)+.019*(p.shadow*(1-t)**2+p.high*t*t))
+  let v=spline(points,t)+arc*(.013*(p.light||0)+.018*(p.contrast||0)*(t-.5)+.019*((p.shadow||0)*(1-t)**2+(p.high||0)*t*t))
+  if(dehaze){
+   let dh=dehaze/100
+   // Dehaze deepens dark haze & expands midtone contrast; negative adds dreamy atmospheric mist
+   v=v-dh*.11*(1-t)**1.8+dh*.14*arc*(t-.35)
+  }
+  lut[i]=v
  }
  for(let j=0;j<8;j++)for(let i=edges[j];i<edges[j+1];i++){
   let t=(i-edges[j])/(edges[j+1]-edges[j]);t=t*t*(3-2*t)
@@ -29,19 +72,23 @@ function render(src,p,width,offset=0,mask=false){
  }
  bands.set(bands.subarray(0,3),1080)
  const wheels=p.wheels.map(([h,s])=>[0,120,240].map(k=>s*.0012*Math.cos((h-k)*Math.PI/180)))
- const locals=p.local.map(l=>{
+ const locals=(p.local||[]).map(l=>{
    let [r,g,b]=l.rgb.map(x=>x/255),m=Math.max(r,g,b),d=m-Math.min(r,g,b)
    let target=(l.target||l.rgb).map(x=>x/255)
    return {...l,target,ty:target[0]*.2126+target[1]*.7152+target[2]*.0722,h0:hue(r,g,b,m,d),c:d,y:r*.2126+g*.7152+b*.0722,k:l.range/100}
  })
- const temp=p.temp*.0023,tint=p.tint*.0016
- for(let n=0,o=0;n<src.length;n+=step,o+=4){
+ const masks=(p.masks||[]).filter(m=>m&&!m.hidden)
+ const hasMasks=masks.length>0||maskShow>=0
+ const vig=p.vignette||0,vigMid=clamp((p.vigMid??50)/100,.05,1),vigF=clamp((p.vigFeather??60)/100,.05,1)
+ const grainAmt=p.grain||0,grainScale=Math.max(1,1+((p.grainSize??35)/100)*2.8),grainRough=(p.grainRough??50)/100
+ const temp=(p.temp||0)*.0023,tint=(p.tint||0)*.0016,dhSat=dehaze*.22
+ for(let n=0,o=0,px=0;n<src.length;n+=step,o+=4,px++){
   let R=src[n]*f,G=src[n+1]*f,B=src[n+2]*f
   let r=R*(1+temp+tint*.5),g=G*(1-tint),b=B*(1-temp+tint*.5)
   let mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,y=.2126*r+.7152*g+.0722*b
   let u=clamp(y)*4096,j=Math.min(4095,u|0),Y=lut[j]+(lut[j+1]-lut[j])*(u-j)
   let h=hue(r,g,b,mx,d),i=Math.round(h)*3
-  let k=clamp(d*12),s=1+(p.sat+bands[i+1]*k)*.01
+  let k=clamp(d*12),s=1+((p.sat||0)+dhSat+bands[i+1]*k)*.01
   Y+=bands[i+2]*.007*k*(1-Math.abs(2*y-1))
   let a=(h+bands[i]*k+360)%360/60,ch=d*Math.max(0,s)*(1+clamp((Y-y)/(y+.08),-.65,.45)*.76)
   let v=ch*(1-Math.abs(a%2-1))
@@ -86,18 +133,102 @@ function render(src,p,width,offset=0,mask=false){
     r=clamp(r+b0);g=clamp(g+b0);b=clamp(b+b0)
     if(l.power){
      let amt=wt*l.power*.01
-     let offset=clamp((L-l.ty)*.78,-.75,.75)
-     r+=amt*(clamp(l.target[0]+offset)-r)
-     g+=amt*(clamp(l.target[1]+offset)-g)
-     b+=amt*(clamp(l.target[2]+offset)-b)
+     let offset0=clamp((L-l.ty)*.78,-.75,.75)
+     r+=amt*(clamp(l.target[0]+offset0)-r)
+     g+=amt*(clamp(l.target[1]+offset0)-g)
+     b+=amt*(clamp(l.target[2]+offset0)-b)
     }
   }
-  let noise=0
-  if(p.grain){
-   let z=Math.imul(offset+(o>>2),0x45d9f3b);z=Math.imul(z^(z>>>16),0x45d9f3b)
-   noise=(((z&255)+(z>>>24))/255-1)*p.grain*.82*clamp(5*y)*clamp(5-5*y)
+  let col=px%width,gy=row0+(px/width|0)
+  let nx=(col+.5)/width,ny=(gy+.5)/totalH
+  // Shape Masks (Linear / Radial / Rect) with independent local adjustments
+  let showAlpha=0
+  if(hasMasks){
+   for(let mi=0;mi<masks.length;mi++){
+    let m=masks[mi],ma=maskWeight(m,nx,ny)
+    if(mi===maskShow)showAlpha=ma
+    if(ma<.001||!(m.ev||m.contrast||m.shadow||m.high||m.temp||m.tint||m.sat))continue
+    let mr=r,mg=g,mb=b
+    if(m.temp||m.tint){
+     let mt=(m.temp||0)*.0023,mn0=(m.tint||0)*.0016
+     mr=mr*(1+mt+mn0*.5);mg=mg*(1-mn0);mb=mb*(1-mt+mn0*.5)
+    }
+    if(m.ev){
+     let mult=2**(m.ev/100)
+     mr*=mult;mg*=mult;mb*=mult
+    }
+    let ml=clamp(.2126*mr+.7152*mg+.0722*mb),arcM=ml*(1-ml)
+    let dL=arcM*(.018*(m.contrast||0)*(ml-.5)+.019*((m.shadow||0)*(1-ml)**2+(m.high||0)*ml*ml))
+    mr+=dL;mg+=dL;mb+=dL
+    if(m.sat){
+     let l0=.2126*mr+.7152*mg+.0722*mb,sf=Math.max(0,1+m.sat*.01)
+     mr=l0+(mr-l0)*sf;mg=l0+(mg-l0)*sf;mb=l0+(mb-l0)*sf
+    }
+    r=clamp(r+ma*(clamp(mr)-r))
+    g=clamp(g+ma*(clamp(mg)-g))
+    b=clamp(b+ma*(clamp(mb)-b))
+   }
   }
-  out[o]=mask?255*wt:r*255+noise;out[o+1]=mask?255*wt:g*255+noise;out[o+2]=mask?255*wt:b*255+noise;out[o+3]=raw?255:src[n+3]
+  // Vignette
+  if(vig){
+   let dist=Math.hypot((nx-.5)*2,(ny-.5)*2)
+   let vf=smoothstep(vigMid*.85,vigMid*.85+vigF*1.25,dist)
+   let vm=1+vf*(vig/100)*.82
+   r=clamp(r*vm);g=clamp(g*vm);b=clamp(b*vm)
+  }
+  // Film Grain v2 (Strength + Size + Roughness)
+  let noise=0
+  if(grainAmt){
+   let gx=col/grainScale,gy0=gy/grainScale
+   let ix=gx|0,iy=gy0|0,fx=gx-ix,fy=gy0-iy
+   let n00=hash2(ix,iy),n10=hash2(ix+1,iy),n01=hash2(ix,iy+1),n11=hash2(ix+1,iy+1)
+   let coarse=(n00*(1-fx)+n10*fx)*(1-fy)+(n01*(1-fx)+n11*fx)*fy
+   let fine=hash2(col,gy)
+   let gn=(coarse*(1-grainRough*.55)+fine*(grainRough*.55))*2-1
+   let yL=.2126*r+.7152*g+.0722*b
+   noise=gn*grainAmt*1.15*clamp(5*yL)*clamp(5-5*yL)
+  }
+  let ro=mask?255*wt:r*255+noise,go=mask?255*wt:g*255+noise,bo=mask?255*wt:b*255+noise
+  if(showAlpha>.01&&!mask){
+   let aR=showAlpha*.52
+   ro=ro*(1-aR)+235*aR;go=go*(1-aR)+64*aR;bo=bo*(1-aR)+52*aR
+  }
+  out[o]=ro;out[o+1]=go;out[o+2]=bo;out[o+3]=raw?255:src[n+3]
+ }
+ // Clarity (midtone local contrast) & Sharpen (high-frequency unsharp mask)
+ const clarity=p.clarity||0,sharpen=p.sharpen||0
+ if(!mask&&(clarity||sharpen)&&width>2&&rows>2){
+  const lum=new Float32Array(totalPx)
+  for(let i=0,o=0;i<totalPx;i++,o+=4)lum[i]=.2126*out[o]+.7152*out[o+1]+.0722*out[o+2]
+  const cAmt=clarity*.009,sAmt=sharpen*.014
+  for(let y=1;y<rows-1;y++){
+   let rowIdx=y*width
+   for(let x=1;x<width-1;x++){
+    let idx=rowIdx+x,L=lum[idx]
+    // 3x3 weighted blur for sharpen
+    let blur3=(lum[idx-width-1]+2*lum[idx-width]+lum[idx-width+1]+2*lum[idx-1]+4*L+2*lum[idx+1]+lum[idx+width-1]+2*lum[idx+width]+lum[idx+width+1])/16
+    let delta=0
+    if(sharpen)delta+=(L-blur3)*sAmt
+    if(clarity){
+     let x2=Math.max(0,x-2),x3=Math.min(width-1,x+2),y2=Math.max(0,y-2),y3=Math.min(rows-1,y+2)
+     let blur5=(blur3*4+lum[y2*width+x]+lum[y3*width+x]+lum[y*width+x2]+lum[y*width+x3])/8
+     let midW=clamp(4*(L/255)*(1-L/255))
+     delta+=(L-blur5)*cAmt*midW
+    }
+    if(delta){
+     let o=idx*4
+     out[o]=out[o]+delta;out[o+1]=out[o+1]+delta;out[o+2]=out[o+2]+delta
+    }
+   }
+  }
+ }
+ // Clipping warning overlay (preview only)
+ if(clipWarn&&!mask){
+  for(let o=0;o<out.length;o+=4){
+   let r=out[o],g=out[o+1],b=out[o+2]
+   if(r>=254||g>=254||b>=254){out[o]=255;out[o+1]=42;out[o+2]=42}
+   else if(r<=1&&g<=1&&b<=1){out[o]=42;out[o+1]=123;out[o+2]=255}
+  }
  }
  return out
 }

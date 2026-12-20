@@ -17,13 +17,16 @@
 <main>
 <section>
  <div id="stage">
-  <div class="meta"><span id="filename"></span><span id="size"></span></div>
+  <div class="meta"><span id="filename"></span><span id="exifBar" class="exif-pill" hidden></span><span id="size"></span></div>
   <div id="viewport"><div id="frame"><canvas id="original"></canvas><canvas id="edited"></canvas></div>
+   <canvas id="overlay"></canvas>
    <div id="divider" hidden><span>‹ ›</span></div>
    <div class="tag" id="tag" hidden>原圖</div>
   </div>
   <div class="bar">
    <button id="minus" aria-label="縮小"><b data-i="minus"></b></button><button id="zoom" title="符合視窗">100%</button><button id="plus" aria-label="放大"><b data-i="plus"></b></button>
+   <button id="gridBtn" title="切換構圖格線"><b data-i="gridline"></b>格線</button>
+   <button id="clipBtn" title="過曝紅／死黑藍警示"><b data-i="warn"></b>警示</button>
    <span class="spacer"></span>
    <button id="compare"><b data-i="split"></b>分割對照</button>
    <button id="hold"><b data-i="eye"></b>按住原圖</button>
