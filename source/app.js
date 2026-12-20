@@ -98,11 +98,17 @@ function onResult({data:d}){
   if(pending)draw()
  }
 }
+const RAW_EXT=/\.(nef|nrw|cr2|cr3|crw|arw|sr2|srf|raf|dng|orf|rw2|pef|srw|rwl|3fr|iiq|x3f|raw)$/i
 async function validate(file){
- if(!file.size||file.size>80*1024**2)throw Error('檔案為空或超過 80 MiB。')
- let a=new Uint8Array(await file.slice(0,1024*1024).arrayBuffer()),v=new DataView(a.buffer),raw=/\.nef$/i.test(file.name)
+ if(!file.size||file.size>200*1024**2)throw Error('檔案為空或超過 200 MiB。')
+ let a=new Uint8Array(await file.slice(0,1024*1024).arrayBuffer()),v=new DataView(a.buffer),raw=RAW_EXT.test(file.name)
  if(raw){
-  if(![0x49492a00,0x4d4d002a].includes(v.getUint32(0)))throw Error('NEF 檔頭不符，請選用相機原始檔。')
+  // Support TIFF-based RAW (NEF/ARW/CR2/DNG/PEF/SRW/NRW/RWL/3FR/IIQ), ISO-BMFF (CR3), Fujifilm (RAF), Panasonic (RW2), Olympus (ORF), Sigma (X3F), Canon (CRW)
+  let h0=a.length>=4?v.getUint32(0):0,h4=a.length>=8?v.getUint32(4):0
+  let ok=[0x49492a00,0x4d4d002a,0x49492b00,0x4d4d002b,0x49495500,0x4949524f,0x49495253,0x464f5662,0x49491a00].includes(h0)
+   ||h4===0x66747970 // CR3 ISO-BMFF ftyp
+   ||(a.length>=15&&String.fromCharCode(...a.slice(0,8))==='FUJIFILM') // RAF
+  if(!ok)throw Error('RAW 檔頭不符或格式損毀，請選用相機原始檔（NEF / CR2 / CR3 / ARW / RAF / DNG / ORF / RW2 等）。')
   return true
  }
  let w,h
@@ -118,8 +124,8 @@ async function validate(file){
    let t=a[j++];if([192,193,194].includes(t)){h=v.getUint16(j+3);w=v.getUint16(j+5);break}
    let n=v.getUint16(j);if(n<2)break;j+=n
   }
- }else throw Error('僅接受照片 JPG、PNG 或 Nikon Z30 NEF。')
- if(!w||!h||w*h>36000000||Math.max(w,h)>12000)throw Error('無法辨識尺寸，或超過 3600 萬像素、長邊 12000 限制。')
+ }else throw Error('僅接受 JPG、PNG 或相機 RAW（NEF / CR2 / CR3 / ARW / RAF / DNG / ORF / RW2 等）。')
+ if(!w||!h||w*h>105000000||Math.max(w,h)>16000)throw Error('無法辨識尺寸，或超過 1.05 億像素、長邊 16000 限制。')
  return false
 }
 async function load(file){
@@ -149,7 +155,7 @@ function start(data){
 for(let id of ['file','photo','rawfile'])$(id).onchange=e=>{load(e.target.files[0]);e.target.value=''}
 all('.open').forEach(b=>b.onclick=()=>{
  if(!matchMedia('(pointer:coarse)').matches)return $('file').click()
- dialog('<h2>選擇照片</h2><button class="primary" id="photos">照片圖庫 · JPG / PNG</button><button class="outline" id="files">瀏覽檔案 · 含 Z30 NEF</button><p>照片只在裝置內處理。若系統隱藏 NEF，請用下方的全部檔案。</p><button id="any">全部檔案</button>')
+ dialog('<h2>選擇照片</h2><button class="primary" id="photos">照片圖庫 · JPG / PNG</button><button class="outline" id="files">瀏覽檔案 · 含各廠 RAW / DNG</button><p>支援 Nikon NEF、Canon CR2/CR3、Sony ARW、富士 RAF、Insta360 DNG 等。若系統隱藏 RAW，請用下方全部檔案。</p><button id="any">全部檔案</button>')
  $('photos').onclick=()=>$('photo').click();$('files').onclick=()=>$('file').click();$('any').onclick=()=>{$('rawfile').removeAttribute('accept');$('rawfile').click()}
 })
 ondragover=e=>{e.preventDefault();$('drop').hidden=false};ondragleave=e=>{if(!e.relatedTarget)$('drop').hidden=true}
@@ -576,9 +582,9 @@ function processOneBatchFile(file,opt,onProgress){
      if('compat' in d){
       isCompat=d.compat
       if(raw){
-       onProgress('解碼 Z30 NEF…')
+       onProgress('解碼 RAW 感光資料…')
        dec=new Worker(workerURL)
-       dec.onerror=e=>{cleanup();reject(Error(e.message||'Z30 解碼失敗'))}
+       dec.onerror=e=>{cleanup();reject(Error(e.message||'RAW 解碼失敗'))}
        dec.onmessage=({data:rd})=>{
         if(rd.status)return onProgress(rd.status)
         dec?.terminate();dec=null

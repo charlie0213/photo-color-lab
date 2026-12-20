@@ -1,6 +1,6 @@
 let full,small,thumb,source,W,H,w,h,tWidth,tHeight
 function check(x,y){
- if(!x||!y||x*y>36000000||Math.max(x,y)>12000)throw Error('尺寸超限或無法辨認。上限 3600 萬像素、長邊 12000。')
+ if(!x||!y||x*y>105000000||Math.max(x,y)>16000)throw Error('尺寸超限或無法辨認。上限 1.05 億像素、長邊 16000。')
 }
 function size(x,y,max){
  let s=Math.min(1,max/Math.max(x,y));return [Math.max(1,Math.round(x*s)),Math.max(1,Math.round(y*s))]
@@ -29,13 +29,14 @@ async function loadFile({file,max,raw,decoded,...d}){
   let lib=await Ba({wasmBinary}),r=new lib.LibRaw()
   r.open(new Uint8Array(file),{outputColor:1,outputBps:16,useCameraWb:true,highlight:2,gamm:[1/2.4,12.92]})
   let meta=r.metadata(false)
-  check(meta.raw_width,meta.raw_height)
-  if(meta.camera_make!=='Nikon'||!meta.camera_model.match(/^Z ?30$/i))throw Error('NEF 目前僅開放 Nikon Z30。')
+  check(meta.raw_width||meta.width,meta.raw_height||meta.height)
   let im=r.imageData()
   W=im.width;H=im.height;check(W,H)
-  if(im.bits!==16||!(im.data instanceof Uint16Array)||im.data.length!==W*H*3)throw Error('沒有取得完整 16 位元 RGB。')
+  if(im.bits!==16||!(im.data instanceof Uint16Array)||im.data.length!==W*H*3)throw Error('沒有取得完整 16 位元 RGB（可能為不支援的壓縮子格式）。')
   full=im.data
-  info='Z30 · RGB 16 bit';r.delete()
+  let make=(meta.camera_make||'').trim(),model=(meta.camera_model||'').trim()
+  let cam=model?(make&&!model.toLowerCase().startsWith(make.toLowerCase())?make+' '+model:model):(make||'RAW')
+  info=cam+' · RGB 16 bit';r.delete()
   postMessage({full,W,H,info},[full.buffer]);return
  }else if(decoded){
   W=d.W;H=d.H;info=d.info;full=d.full
@@ -99,5 +100,5 @@ onmessage=async({data:q})=>{
    let data=render(small,q.p,w,0,q.mask)
    postMessage({data,id:q.id,...(q.mask?{}:palette(data))},[data.buffer])
   }
- }catch(e){postMessage({error:(q.raw?'Z30 解碼失敗。':'')+(e.message||String(e)),failedLoad:!!q.file})}
+ }catch(e){postMessage({error:(q.raw?'RAW 解碼失敗。':'')+(e.message||String(e)),failedLoad:!!q.file})}
 }
