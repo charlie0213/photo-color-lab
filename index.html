@@ -4,211 +4,249 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
 <title>Photo Lab</title><style>*{box-sizing:border-box}[hidden]{display:none!important}
 :root{
- --bg:#090a0c;--surface:#111317;--panel:#16181e;--card:#1c1f26;--card-hi:#242832;
- --line:rgba(255,255,255,.075);--line2:rgba(255,255,255,.15);
- --text:#f3f4f6;--sub:#a1a7b3;--muted:#6f7684;
- --accent:#e8a14c;--accent-hi:#f4b86b;--accent-soft:rgba(232,161,76,.14);
- color-scheme:dark;color:var(--text);background:var(--bg);
- font:13.5px/1.45 "Inter",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+ /* Neutral Pro Darkroom Greys (Lightroom / Capture One inspired — zero glow, zero gradients) */
+ --canvas:#1a1a1a;
+ --chrome:#242424;
+ --panel:#282828;
+ --well:#1f1f1f;
+ --hover:#323232;
+ --active-bg:#383838;
+ --border:#141414;
+ --line:#353535;
+ --text:#e2e2e2;
+ --sub:#a3a3a3;
+ --muted:#787878;
+ --blue:#4a88e5;
+ --blue-hi:#649cf0;
+ color-scheme:dark;color:var(--text);background:var(--canvas);
+ font:12.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
  -webkit-tap-highlight-color:transparent
 }
-body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-button,input,select{font:inherit;color:inherit;accent-color:var(--accent)}
-button{border:0;white-space:nowrap;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:34px;border-radius:8px;background:transparent;padding:0 10px;font-weight:520;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:background .15s,color .15s,border-color .15s,opacity .15s}
-button:disabled{opacity:.3;cursor:default}
-button:hover:enabled{background:rgba(255,255,255,.07)}
-svg{vertical-align:middle;pointer-events:none;flex:none}b{display:inline-flex}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select{font:inherit;color:inherit;accent-color:var(--blue)}
+button{border:0;white-space:nowrap;cursor:pointer;display:inline-flex;gap:5px;align-items:center;justify-content:center;min-height:28px;border-radius:3px;background:transparent;padding:0 9px;font-weight:500;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:disabled{opacity:.32;cursor:default}
+button:hover:enabled{background:var(--hover)}
+svg{width:15px;height:15px;vertical-align:middle;pointer-events:none;flex:none}b{display:inline-flex}
 .spacer{flex:1}
+.sep{width:1px;height:16px;background:var(--line);margin:0 3px;flex:none}
 
-/* Top Studio Header */
-header{height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:700;letter-spacing:.3px;color:#fff;flex:none}
-.brand svg{color:var(--accent)}
-.file-info{display:flex;align-items:center;gap:10px;min-width:0;padding-left:14px;border-left:1px solid var(--line);font-size:12px;color:var(--sub)}
-#filename{color:#e5e7eb;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+/* Native Flat Top Toolbar */
+header{height:40px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--chrome);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:6px;flex:none}
+.brand .title{font-size:13.5px;font-weight:650;color:#f0f0f0;letter-spacing:.2px}
+.hdr-icon{width:28px;padding:0;color:var(--sub)}.hdr-icon:hover:enabled{color:#fff}
+.file-meta{display:flex;align-items:center;gap:6px;min-width:0;padding-left:10px;border-left:1px solid var(--line);font-size:12px;color:var(--sub)}
+#filename{color:#dcdcdc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+.dot{color:var(--muted)}
 #size{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.exif-pill{font-size:11px;color:var(--accent-hi);background:var(--accent-soft);padding:2px 9px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
-.hdr-actions{display:flex;align-items:center;gap:6px;flex:none}
-.icon-btn{width:34px;padding:0;color:var(--sub)}.icon-btn:hover:enabled{color:#fff}
-.vdiv{width:1px;height:18px;background:var(--line);margin:0 2px}
-.ghost{border:1px solid var(--line2);background:rgba(255,255,255,.025);color:#e5e7eb;padding:0 12px}
-.ghost:hover:enabled{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24)}
-.primary{background:#f3f4f6;color:#0e1014;font-weight:680;padding:0 14px}
-.primary:hover:enabled{background:#fff}
-.outline{border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--text)}
-.outline:hover:enabled{background:rgba(255,255,255,.08)}
-.active,.active:hover:enabled{color:var(--accent-hi);background:var(--accent-soft)}
+.exif-txt{color:#b6c6dc;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;padding-left:6px;border-left:1px solid var(--line)}
+.hdr-tools{display:flex;align-items:center;gap:4px;flex:none}
+.hdr-btn{height:27px;padding:0 10px;border:1px solid var(--line);background:#2d2d2d;color:#dcdcdc;font-size:12px}
+.hdr-btn:hover:enabled{background:#383838;border-color:#4a4a4a}
+.hdr-btn.primary,.primary{background:var(--blue);border:1px solid #3c76cf;color:#fff;font-weight:600}
+.hdr-btn.primary:hover:enabled,.primary:hover:enabled{background:var(--blue-hi)}
+.outline{border:1px solid #444;background:#2d2d2d;color:var(--text)}.outline:hover:enabled{background:#383838}
+.active,.active:hover:enabled{background:#2d3d54;color:#9cc2ff;border-color:#446799}
 
-/* Main 3-Zone Workspace */
+/* 3-Column Classic Studio Layout */
 main{display:flex;flex:1;min-height:0;min-width:0}
 
-/* Zone 1: Canvas Stage */
-#stage{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 45%,#14171d 0%,#090a0c 82%)}
-#viewport{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;user-select:none;margin:14px 18px 66px}
-#frame,#frame canvas{position:absolute;width:100%;height:100%}
-#frame{box-shadow:0 20px 60px rgba(0,0,0,.72);border-radius:3px;overflow:hidden}#frame canvas{inset:0}
-#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-#divider{position:absolute;top:0;height:100%;background:rgba(255,255,255,.92);width:1.5px;cursor:ew-resize;box-shadow:0 0 8px rgba(0,0,0,.85);z-index:3}
-#divider span,.tag{position:absolute;top:50%;background:rgba(17,19,23,.88);color:#fff;border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:5px 10px;border-radius:99px;white-space:nowrap;transform:translate(-50%,-50%);font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.5)}
-.tag{top:10px;left:10px;transform:none;font-size:11.5px;padding:4px 10px;border-radius:7px;z-index:3}
+/* Left Panel: Presets */
+#leftPanel{width:252px;flex:0 0 252px;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--border)}
+#leftPanel.collapsed{display:none}
+.panel-head{height:34px;flex:none;display:flex;align-items:center;padding:0 10px;background:var(--chrome);border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:#cfcfcf}
+.txt-btn{min-height:24px;padding:0 7px;font-size:11.5px;color:#9cc2ff;border:1px solid #3c4d66;background:#252c36}
+.txt-btn:hover:enabled{background:#2e3948}
+#browse{display:flex;flex-direction:column;flex:1;min-height:0}
+.search-box{display:flex;gap:4px;padding:8px 8px 6px}
+.search-box input,dialog input,select,#hex{border:1px solid #3c3c3c;border-radius:3px;background:var(--well);color:var(--text);padding:5px 8px;min-width:0;width:100%;outline:none;font-size:12px}
+.search-box input:focus,dialog input:focus,select:focus{border-color:var(--blue)}
+.search-box input::placeholder{color:var(--muted)}
+.seg-btn{min-height:28px;padding:0 8px;border:1px solid #3c3c3c;background:var(--well);color:var(--sub);font-size:11.5px}
+.seg-btn.active{background:#2d3d54;border-color:#4a72ad;color:#b4d1ff}
+.cat-wrap{padding:0 8px 8px;border-bottom:1px solid var(--border)}
+#catSelect{cursor:pointer;font-weight:500}
+#grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;align-content:start}
+.card{position:relative;min-width:0}
+.look{display:block;width:100%;font-size:11.5px;padding:0;overflow:hidden;text-overflow:ellipsis;background:none!important;color:#bcbcbc;text-align:left}
+.look canvas{width:100%;display:block;aspect-ratio:1.38;object-fit:cover;border-radius:2px;background:#1c1c1c;margin-bottom:3px;border:1px solid #363636}
+.look:hover canvas{border-color:#5a5a5a}
+.look.active{color:#fff;font-weight:600}
+.look.active canvas{border:2px solid var(--blue)}
+.fav,.del{position:absolute;top:3px;right:3px;min-height:22px;width:22px;border-radius:2px;background:rgba(20,20,20,.72);color:#ddd;padding:0;z-index:1}
+.fav svg{width:12px;height:12px}.del{left:3px;right:auto;font-size:14px}.fav.liked svg{fill:var(--blue-hi);stroke:var(--blue-hi)}
+#strength{flex:none;padding:8px 10px 6px;border-top:1px solid var(--border);background:var(--chrome)}
+.str-top{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:2px}
+#current{font-weight:600;color:#efefef;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbl{color:var(--muted);font-size:11.5px}
 
-/* Floating Stage Pill Toolbar */
-.float-bar{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;pointer-events:none;z-index:4}
-.pill{pointer-events:auto;display:flex;align-items:center;gap:2px;padding:4px 6px;border-radius:99px;background:rgba(20,22,28,.86);border:1px solid var(--line2);backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.5)}
-.pill button{min-height:30px;padding:0 9px;border-radius:99px;font-size:12px;color:#cfd4dc}
-.pill button.active{background:var(--accent-soft);color:var(--accent-hi)}
-.pdiv{width:1px;height:16px;background:var(--line2);margin:0 3px}
+/* Center Stage */
+#stage{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--canvas)}
+#viewport{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;user-select:none;margin:12px}
+#frame,#frame canvas{position:absolute;width:100%;height:100%}
+#frame{box-shadow:0 4px 20px rgba(0,0,0,.5)}#frame canvas{inset:0}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#divider{position:absolute;top:0;height:100%;background:#fff;width:1px;cursor:ew-resize;box-shadow:0 0 4px rgba(0,0,0,.9);z-index:3}
+#divider span,.tag{position:absolute;top:50%;background:#222;color:#fff;border:1px solid #555;padding:3px 7px;border-radius:3px;white-space:nowrap;transform:translate(-50%,-50%);font-size:11px;font-weight:600}
+.tag{top:8px;left:8px;transform:none;z-index:3}
+
+/* Native Bottom Stage Status Bar */
+.stage-bar{height:34px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--chrome);border-top:1px solid var(--border)}
+.seg-group{display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--well)}
+.seg-group button{min-height:24px;border-radius:0;padding:0 8px;font-size:11.5px;color:#ccc;border-right:1px solid var(--line)}
+.seg-group button:last-child{border-right:0}
+.bar-btn{min-height:24px;padding:0 8px;font-size:11.5px;color:#bcbcbc;border:1px solid transparent}
+.bar-btn.active{background:#2d3d54;color:#9cc2ff;border-color:#446799}
 #hold,#mask{touch-action:none;-webkit-touch-callout:none}
 
-/* Zone 2: Inspector Drawer */
-#inspector{width:348px;flex:0 0 348px;display:flex;flex-direction:column;min-height:0;background:var(--surface);border-left:1px solid var(--line)}
-.insp-head{height:46px;flex:none;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--line)}
-.insp-head strong{font-size:14px;font-weight:650;color:#fff;letter-spacing:.2px}
-.mini-btn{min-height:28px;font-size:12px;color:var(--sub);padding:0 9px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.02)}
-.mini-btn:hover:enabled{color:#fff;border-color:var(--line2)}
+/* Right Panel: Develop Inspector */
+#rightPanel{width:306px;flex:0 0 306px;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--border)}
+#devTabs{height:34px;flex:none;display:flex;background:var(--chrome);border-bottom:1px solid var(--border)}
+.tab-btn{flex:1;min-height:34px;border-radius:0;padding:0;font-size:12px;color:var(--sub);border-bottom:2px solid transparent;border-right:1px solid #1e1e1e}
+.tab-btn:last-child{border-right:0}
+.tab-btn:hover:enabled{background:#2c2c2c;color:#e2e2e2}
+.tab-btn.active{background:var(--panel);color:#fff;font-weight:600;border-bottom-color:var(--blue)}
 
-/* Looks Browser */
-#browse{display:flex;flex-direction:column;flex:1;min-height:0}
-.search-row{display:flex;align-items:center;gap:6px;padding:10px 14px 6px}
-.search-row input,dialog input,select,#hex{border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--text);padding:7px 10px;min-width:0;width:100%;outline:none;transition:border-color .15s}
-.search-row input:focus,dialog input:focus,select:focus{border-color:var(--accent)}
-.search-row input::placeholder{color:var(--muted)}
-.chip-toggle{min-height:33px;padding:0 10px;border:1px solid var(--line);background:var(--panel);color:var(--sub);font-size:12px}
-.chip-toggle.active{border-color:var(--accent);color:var(--accent-hi);background:var(--accent-soft)}
-#cats{display:flex;flex-wrap:wrap;gap:5px;padding:4px 14px 10px;flex:none}
-#cats button{font-size:11.5px;min-height:26px;padding:0 9px;border-radius:99px;background:var(--panel);color:var(--sub);border:1px solid var(--line)}
-#cats button.active{background:var(--accent-soft);color:var(--accent-hi);border-color:rgba(232,161,76,.4)}
-#grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;padding:2px 14px 14px;align-content:start}
-.card{position:relative;min-width:0}
-.look{display:block;width:100%;font-size:11.5px;padding:0;overflow:hidden;text-overflow:ellipsis;background:none!important;color:var(--sub);font-weight:500}
-.look canvas{width:100%;display:block;aspect-ratio:1.32;object-fit:cover;border-radius:8px;background:var(--card);margin-bottom:4px;border:1px solid var(--line);transition:border-color .15s,transform .15s}
-.look:hover canvas{border-color:var(--line2);transform:translateY(-1px)}
-.look.active{color:var(--accent-hi);font-weight:620}
-.look.active canvas{border:2px solid var(--accent);box-shadow:0 0 0 2px rgba(232,161,76,.22)}
-.fav,.del{position:absolute;top:3px;right:3px;min-height:24px;width:24px;border-radius:99px;background:rgba(9,10,12,.58);backdrop-filter:blur(6px);color:#fff;padding:0;z-index:1}
-.fav svg{width:13px;height:13px}.del{left:3px;right:auto;font-size:14px}.fav.liked svg{fill:var(--accent);stroke:var(--accent)}
-
-/* Inspector Controls & Accordion Cards */
-#controls{flex:1;overflow:auto;padding:10px 12px 18px;display:flex;flex-direction:column;gap:8px}
-.acc{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;flex:none}
-.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:10px 13px;font-size:12.5px;font-weight:620;color:#e5e7eb;user-select:none}
+/* Flat Edge-to-Edge Develop Modules (Zero floating bubbles) */
+#controls{flex:1;overflow:auto;display:flex;flex-direction:column}
+.acc{border-bottom:1px solid var(--border);flex:none}
+.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#2d2d2d;font-size:12px;font-weight:600;color:#dcdcdc;user-select:none}
 .acc>summary::-webkit-details-marker{display:none}
-.acc>summary::after{content:'▾';font-size:11px;color:var(--muted);transition:transform .16s}
-.acc:not([open])>summary::after{transform:rotate(-90deg)}
-.acc-body{padding:2px 13px 12px;border-top:1px solid var(--line)}
-.slider{display:grid;grid-template-columns:68px 1fr 40px;align-items:center;gap:8px;min-height:36px;font-size:12.5px;color:#d2d6df}
-output{color:var(--accent-hi);font-variant-numeric:tabular-nums;text-align:right;min-width:38px;font-size:12px;font-weight:600}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;margin:0;height:26px;display:block;cursor:pointer;background:transparent}
-input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:99px;background:var(--card-hi)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent-hi);border:2px solid var(--panel);margin-top:-5px;box-shadow:0 1px 5px rgba(0,0,0,.6);transition:transform .12s}
-input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.16)}
-input[type=range]::-moz-range-track{height:3px;border-radius:99px;background:var(--card-hi)}
-input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--accent-hi);border:2px solid var(--panel)}
+.acc>summary::after{content:'▾';font-size:10px;color:var(--muted)}
+.acc:not([open])>summary::after{content:'▸'}
+.acc-body{padding:6px 12px 10px;background:var(--panel)}
 
-.row{display:flex;align-items:center;gap:6px}
-.scroll{display:flex;align-items:center;gap:5px;overflow:auto;scrollbar-width:none;padding:6px 0}
-.scroll button{font-size:12px;min-height:28px;padding:0 9px;border-radius:99px;background:var(--card);color:var(--sub);border:1px solid var(--line)}
-.scroll button.active{background:var(--accent-soft);color:var(--accent-hi);border-color:rgba(232,161,76,.4)}
-.scroll button span{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
-.chip-row{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 8px}
-.chip-row button{font-size:12px;min-height:29px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--sub)}
-.chip-row button.active{border-color:var(--accent);color:var(--accent-hi);background:var(--accent-soft)}
-.sec-title{font-size:11.5px;font-weight:600;color:var(--muted);margin:10px 0 4px}
-.hint-txt{color:var(--muted);font-size:11.5px;line-height:1.5;margin:6px 0 2px}
+.slider{display:grid;grid-template-columns:66px 1fr 48px;align-items:center;gap:6px;min-height:28px;font-size:12px;color:#cccccc}
+.slider span{cursor:pointer;user-select:none}.slider span:hover{color:#fff}
+output{color:#d8d8d8;font-variant-numeric:tabular-nums;text-align:right;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;margin:0;height:20px;display:block;cursor:pointer;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:#484848;border-radius:1px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:2px;background:#d8d8d8;border:1px solid #141414;margin-top:-4.5px}
+input[type=range]:hover::-webkit-slider-thumb{background:#fff}
+input[type=range]::-moz-range-track{height:2px;background:#484848;border-radius:1px}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:2px;background:#d8d8d8;border:1px solid #141414}
 
-#palette{display:flex;border-radius:8px;overflow:hidden;min-height:40px;border:1px solid var(--line);margin:8px 0}
-#palette button{flex:1;min-width:0;font:10.5px ui-monospace,SFMono-Regular,Menlo,monospace;border-radius:0;padding:0;text-shadow:0 1px 2px rgba(0,0,0,.22)}
-#palette button:hover{box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
-#hist,#curve{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:9px;display:block;margin:8px 0 4px}
-#curve{height:150px;touch-action:none}#hist{height:76px}
-#wheel{display:block;width:138px;height:138px;margin:10px auto;touch-action:none}
+.nudge-row{display:flex;gap:4px;margin:2px 0 6px}
+.nudge-row button{flex:1;min-height:24px;font-size:11.5px;border:1px solid #3c3c3c;background:var(--well);color:#cfcfcf;font-variant-numeric:tabular-nums;padding:0 4px}
+.nudge-row button:hover:enabled{background:#343434;color:#fff}
 
-/* Pinned Look Strength Footer */
-#strength{flex:none;padding:10px 14px 8px;border-top:1px solid var(--line);background:var(--surface)}
-.str-row{display:flex;align-items:center;gap:6px;font-size:12.5px}
-#current{font-weight:620;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.str-lbl{color:var(--muted);font-size:12px}
+.row{display:flex;align-items:center;gap:5px}
+.scroll{display:flex;align-items:center;gap:4px;overflow:auto;scrollbar-width:none;padding:4px 0}
+.scroll button{font-size:11.5px;min-height:25px;padding:0 8px;border-radius:3px;background:var(--well);color:var(--sub);border:1px solid #3c3c3c}
+.scroll button.active{background:#2d3d54;color:#b4d1ff;border-color:#4a72ad}
+.scroll button span{width:10px;height:10px;border-radius:2px}
+.chip-row{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 7px}
+.chip-row button{font-size:11.5px;min-height:26px;padding:0 9px;border-radius:3px;border:1px solid #3c3c3c;background:var(--well);color:#c8c8c8}
+.chip-row button.active{border-color:#4a72ad;color:#b4d1ff;background:#2d3d54}
+.sec-title{font-size:11px;font-weight:600;color:var(--muted);margin:8px 0 3px;text-transform:uppercase;letter-spacing:.3px}
+.hint-txt{color:var(--muted);font-size:11px;line-height:1.48;margin:6px 0 2px}
 
-/* Zone 3: Vertical Workspace Tool Rail */
-#rail{width:62px;flex:0 0 62px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;background:var(--bg);border-left:1px solid var(--line)}
-.rail-btn{width:50px;min-height:50px;flex-direction:column;gap:3px;padding:6px 2px;border-radius:10px;color:var(--muted);font-size:10.5px;font-weight:550}
-.rail-btn svg{width:19px;height:19px}
-.rail-btn:hover:enabled{color:#e5e7eb;background:rgba(255,255,255,.06)}
-.rail-btn.active{color:var(--accent-hi);background:var(--accent-soft)}
+#palette{display:flex;border-radius:2px;overflow:hidden;min-height:32px;border:1px solid #141414;margin:6px 0}
+#palette button{flex:1;min-width:0;font:10px ui-monospace,SFMono-Regular,Consolas,monospace;border-radius:0;padding:0;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+#palette button:hover{box-shadow:inset 0 0 0 2px #fff}
+#hist,#curve{width:100%;background:#181818;border:1px solid #383838;border-radius:2px;display:block;margin:6px 0 4px}
+#curve{height:142px;touch-action:none}#hist{height:72px}
+#wheel{display:block;width:132px;height:132px;margin:8px auto;touch-action:none}
 
 /* Scrollbars */
-#grid::-webkit-scrollbar,#controls::-webkit-scrollbar,.batch-list::-webkit-scrollbar{width:5px;height:5px}
-#grid::-webkit-scrollbar-thumb,#controls::-webkit-scrollbar-thumb,.batch-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
+#grid::-webkit-scrollbar,#controls::-webkit-scrollbar,.batch-list::-webkit-scrollbar{width:6px;height:6px}
+#grid::-webkit-scrollbar-thumb,#controls::-webkit-scrollbar-thumb,.batch-list::-webkit-scrollbar-thumb{background:#424242;border-radius:3px}
 
 /* Dialogs & Batch */
-h2{margin:0 0 14px;font-size:17px;color:#fff}p{color:var(--sub);font-size:12.5px;line-height:1.55}
-dialog{color:var(--text);border:1px solid var(--line2);background:var(--surface);padding:22px;border-radius:16px;width:min(450px,94%);max-height:90dvh;overflow:auto;box-shadow:0 24px 80px rgba(0,0,0,.75)}
-dialog::backdrop{background:rgba(5,6,8,.74);backdrop-filter:blur(6px)}
-.close{position:absolute;right:10px;top:10px;font-size:20px;color:var(--muted);min-height:30px;width:30px;padding:0}
-#content>button,#content>a{width:100%;margin:6px 0;min-height:42px;display:flex;align-items:center;justify-content:center;border-radius:9px;text-decoration:none}
-dialog select,dialog input{font-size:14.5px;margin:6px 0}dialog select option{background:var(--surface);color:var(--text)}dialog input[type=checkbox]{width:auto;margin:12px 8px 12px 0}
-.batch-meta{background:var(--panel);border:1px solid var(--line);padding:10px 12px;border-radius:9px;font-size:12.5px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.batch-meta strong{color:var(--accent-hi);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.batch-list{max-height:185px;overflow:auto;border:1px solid var(--line);border-radius:9px;background:var(--bg);margin:8px 0;padding:4px}
-.batch-item{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:12px;border-bottom:1px solid var(--line)}.batch-item:last-child{border-bottom:0}
-.batch-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e5e7eb}
-.batch-st{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--card);color:var(--sub);flex:none}
-.batch-st.ok{background:rgba(52,211,153,.15);color:#34d399}.batch-st.err{background:rgba(248,113,113,.15);color:#f87171}.batch-st.run{background:var(--accent-soft);color:var(--accent-hi)}
-.batch-rm{min-height:24px;width:24px;padding:0;font-size:15px;color:var(--muted)}
-.bprog{height:6px;background:var(--card);border-radius:99px;overflow:hidden;margin:10px 0 4px}.bprog div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-hi));transition:width .18s}
-.batch-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
-.batch-grid label{font-size:12px;color:var(--sub)}
-.batch-actions{display:flex;gap:8px;margin-top:8px}.batch-actions button,.batch-actions a{flex:1;min-height:40px;border-radius:9px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+h2{margin:0 0 12px;font-size:15.5px;color:#f0f0f0}p{color:var(--sub);font-size:12px;line-height:1.5}
+dialog{color:var(--text);border:1px solid #444;background:var(--panel);padding:20px;border-radius:6px;width:min(440px,94%);max-height:90dvh;overflow:auto;box-shadow:0 16px 50px rgba(0,0,0,.7)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+.close{position:absolute;right:8px;top:8px;font-size:19px;color:var(--muted);min-height:28px;width:28px;padding:0}
+#content>button,#content>a{width:100%;margin:5px 0;min-height:36px;display:flex;align-items:center;justify-content:center;border-radius:4px;text-decoration:none}
+dialog select,dialog input{font-size:13.5px;margin:5px 0}dialog select option{background:var(--panel);color:var(--text)}dialog input[type=checkbox]{width:auto;margin:10px 7px 10px 0}
+.batch-meta{background:var(--well);border:1px solid var(--line);padding:8px 10px;border-radius:3px;font-size:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.batch-meta strong{color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.batch-list{max-height:185px;overflow:auto;border:1px solid var(--line);border-radius:3px;background:#1c1c1c;margin:6px 0;padding:3px}
+.batch-item{display:flex;align-items:center;gap:8px;padding:5px 7px;font-size:11.5px;border-bottom:1px solid #2b2b2b}.batch-item:last-child{border-bottom:0}
+.batch-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e0e0e0}
+.batch-st{font-size:11px;padding:1px 7px;border-radius:2px;background:#323232;color:#bbb;flex:none}
+.batch-st.ok{background:#1f3b2c;color:#68d391}.batch-st.err{background:#452222;color:#fc8181}.batch-st.run{background:#253852;color:#90cdf4}
+.batch-rm{min-height:22px;width:22px;padding:0;font-size:14px;color:var(--muted)}
+.bprog{height:5px;background:#1a1a1a;border:1px solid #353535;overflow:hidden;margin:8px 0 4px}.bprog div{height:100%;width:0;background:var(--blue);transition:width .18s}
+.batch-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:5px 0}
+.batch-grid label{font-size:11.5px;color:var(--sub)}
+.batch-actions{display:flex;gap:6px;margin-top:8px}.batch-actions button,.batch-actions a{flex:1;min-height:36px;border-radius:4px;display:flex;align-items:center;justify-content:center;text-decoration:none}
 
-#toast,#drop{position:fixed;background:rgba(17,19,23,.94);color:#fff;border:1px solid var(--line2);backdrop-filter:blur(10px);padding:11px 18px;bottom:22px;left:50%;transform:translateX(-50%);border-radius:11px;box-shadow:0 10px 36px rgba(0,0,0,.55);text-align:center;font-size:12.5px;z-index:9;max-width:92vw;width:max-content;pointer-events:none}
-#drop{inset:12px;display:grid;place-items:center;transform:none;max-width:none;width:auto;font-size:20px;font-weight:600;border:2px dashed var(--accent);background:rgba(9,10,12,.88);color:var(--accent-hi)}
+#toast,#drop{position:fixed;background:#1d1d1d;color:#f0f0f0;border:1px solid #484848;padding:9px 16px;bottom:44px;left:50%;transform:translateX(-50%);border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.6);text-align:center;font-size:12px;z-index:9;max-width:92vw;width:max-content;pointer-events:none}
+#drop{inset:10px;display:grid;place-items:center;transform:none;max-width:none;width:auto;font-size:18px;font-weight:600;border:2px dashed var(--blue);background:rgba(20,20,20,.9);color:#b4d1ff}
 
-/* Mobile / Portrait Responsive Dock */
-@media(max-width:860px){
- header{height:48px;padding:0 10px;gap:6px}
- .file-info,.vdiv{display:none}
- .brand span{font-size:15px}
- .ghost span,.primary span{display:none}
- .ghost,.primary{padding:0 10px}
+#mobDock{display:none}
+
+/* Mobile / Narrow Screen Layout */
+@media(max-width:900px){
+ .file-meta,#toggleLeft{display:none}
+ .hdr-btn span{display:none}
+ .hdr-btn{padding:0 8px}
  main{flex-direction:column}
- #viewport{margin:8px 8px 54px}
- .float-bar{bottom:8px}
- .pill button span{display:none}
- #inspector{width:100%;flex:0 0 38dvh;border-left:0;border-top:1px solid var(--line)}
- .insp-head{height:38px;padding:0 12px}
- #cats{flex-wrap:nowrap;overflow:auto;scrollbar-width:none;padding:4px 12px 6px}
- #grid{display:flex;gap:8px;padding:2px 12px 6px;overflow-x:auto;overflow-y:hidden}
- .card{flex:0 0 88px}
- #strength{padding:6px 12px 4px}
- #rail{width:100%;height:54px;flex:0 0 54px;flex-direction:row;justify-content:space-around;padding:4px 6px;border-left:0;border-top:1px solid var(--line)}
- .rail-btn{width:auto;flex:1;min-height:44px;font-size:10px}
- dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:18px 18px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
- #toast{bottom:auto;top:54px}
+ #viewport{margin:6px}
+ .bar-btn span{display:none}
+ #leftPanel,#rightPanel{width:100%;flex:0 0 38dvh;border:0;border-top:1px solid var(--border)}
+ #leftPanel.mob-hide,#rightPanel.mob-hide{display:none}
+ #devTabs,.panel-head{display:none}
+ #grid{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:6px 8px}
+ .card{flex:0 0 86px}
+ #mobDock{display:flex;height:44px;flex:none;background:var(--chrome);border-top:1px solid var(--border)}
+ .mob-btn{flex:1;min-height:44px;border-radius:0;font-size:12px;color:var(--sub);border-top:2px solid transparent}
+ .mob-btn.active{color:#fff;background:var(--panel);border-top-color:var(--blue);font-weight:600}
+ dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:10px 10px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+ #toast{bottom:auto;top:46px}
 }
 </style></head>
 <body>
 <header>
  <div class="brand">
-  <svg width="24" height="24" viewBox="0 0 36 36"><g fill="currentColor"><path id="leaf" d="M17 2a16 16 0 0 1 14 6H16l-5 8z"/><use href="#leaf" transform="rotate(60 18 18)"/><use href="#leaf" transform="rotate(120 18 18)"/><use href="#leaf" transform="rotate(180 18 18)"/><use href="#leaf" transform="rotate(240 18 18)"/><use href="#leaf" transform="rotate(300 18 18)"/></g></svg>
-  <span>Photo Lab</span>
+  <button id="toggleLeft" class="hdr-icon" title="收合／展開左側濾鏡欄" aria-label="切換濾鏡欄"><b data-i="sidebar"></b></button>
+  <span class="title">Photo Lab</span>
  </div>
- <div class="file-info">
+ <div class="file-meta">
   <span id="filename"></span>
+  <span class="dot">·</span>
   <span id="size"></span>
-  <span id="exifBar" class="exif-pill" hidden></span>
+  <span id="exifBar" class="exif-txt" hidden></span>
  </div>
  <span class="spacer"></span>
- <div class="hdr-actions">
-  <button id="undo" class="icon-btn" title="復原 Ctrl+Z" aria-label="復原"><b data-i="undo"></b></button>
-  <button id="reset" class="icon-btn" title="重設所有調整" aria-label="重設"><b data-i="reset"></b></button>
-  <span class="vdiv"></span>
-  <button class="ghost open"><b data-i="plus"></b><span>選照片</span></button>
-  <button class="ghost batchBtn"><b data-i="stack"></b><span>批量</span></button>
-  <button class="primary export"><b data-i="out"></b><span>匯出</span></button>
+ <div class="hdr-tools">
+  <button id="undo" class="hdr-btn" title="復原 Ctrl+Z"><b data-i="undo"></b><span>復原</span></button>
+  <button id="reset" class="hdr-btn" title="重設全部"><b data-i="reset"></b><span>重設</span></button>
+  <span class="sep"></span>
+  <button class="hdr-btn open"><b data-i="plus"></b><span>開啟照片</span></button>
+  <button class="hdr-btn batchBtn"><b data-i="stack"></b><span>批量處理</span></button>
+  <button class="hdr-btn primary export"><b data-i="out"></b><span>匯出</span></button>
  </div>
 </header>
 
 <main>
+ <!-- Left Panel: Presets / Looks Library -->
+ <aside id="leftPanel">
+  <div class="panel-head">
+   <span>濾鏡預設</span>
+   <span class="spacer"></span>
+   <button id="store" class="txt-btn" title="儲存預設與匯出 LUT">存預設 / LUT</button>
+  </div>
+  <div id="browse">
+   <div class="search-box">
+    <input id="search" type="search" placeholder="搜尋 120 款濾鏡…" aria-label="搜尋濾鏡">
+    <button id="stars" class="seg-btn" title="收藏"><b data-i="heart"></b></button>
+    <button id="mine" class="seg-btn">我的</button>
+   </div>
+   <div class="cat-wrap">
+    <select id="catSelect" aria-label="濾鏡分類"></select>
+   </div>
+   <div id="grid"></div>
+  </div>
+  <div id="strength">
+   <div class="str-top"><span id="current">原色</span><span class="spacer"></span><span class="lbl">強度</span><output id="amount">100%</output></div>
+   <input id="mix" type="range" min="0" max="150" value="100" aria-label="濾鏡強度">
+  </div>
+ </aside>
+
+ <!-- Center Stage: Flat Matte Darkroom Canvas + Native Bottom Bar -->
  <section id="stage">
   <div id="viewport">
    <div id="frame"><canvas id="original"></canvas><canvas id="edited"></canvas></div>
@@ -216,55 +254,43 @@ dialog select,dialog input{font-size:14.5px;margin:6px 0}dialog select option{ba
    <div id="divider" hidden><span>‹ ›</span></div>
    <div class="tag" id="tag" hidden>原圖</div>
   </div>
-  <div class="float-bar">
-   <div class="pill">
+  <div class="stage-bar">
+   <div class="seg-group">
     <button id="minus" aria-label="縮小"><b data-i="minus"></b></button>
     <button id="zoom" title="符合視窗">100%</button>
     <button id="plus" aria-label="放大"><b data-i="plus"></b></button>
-    <span class="pdiv"></span>
-    <button id="gridBtn" title="切換構圖格線"><b data-i="gridline"></b><span>格線</span></button>
-    <button id="clipBtn" title="過曝紅／死黑藍警示"><b data-i="warn"></b><span>警示</span></button>
-    <span class="pdiv"></span>
-    <button id="compare" title="分割對照"><b data-i="split"></b><span>對照</span></button>
-    <button id="hold" title="按住檢視原圖"><b data-i="eye"></b><span>原圖</span></button>
    </div>
+   <span class="sep"></span>
+   <button id="gridBtn" class="bar-btn" title="切換構圖格線"><b data-i="gridline"></b><span>格線</span></button>
+   <button id="clipBtn" class="bar-btn" title="過曝紅／死黑藍警示"><b data-i="warn"></b><span>過曝警示</span></button>
+   <span class="spacer"></span>
+   <button id="compare" class="bar-btn" title="左右分割對照"><b data-i="split"></b><span>分割對照</span></button>
+   <button id="hold" class="bar-btn" title="按住檢視原圖"><b data-i="eye"></b><span>按住原圖</span></button>
   </div>
  </section>
 
- <aside id="inspector">
-  <div class="insp-head">
-   <strong id="wsTitle">濾鏡</strong>
-   <span class="spacer"></span>
-   <button id="store" class="mini-btn" title="儲存預設與匯出 LUT"><b data-i="save"></b>存預設 / LUT</button>
-  </div>
-
-  <div id="browse">
-   <div class="search-row">
-    <input id="search" type="search" placeholder="搜尋 120 款濾鏡" aria-label="搜尋濾鏡">
-    <button id="stars" class="chip-toggle" title="收藏"><b data-i="heart"></b></button>
-    <button id="mine" class="chip-toggle">我的</button>
-   </div>
-   <div id="cats"></div>
-   <div id="grid"></div>
-  </div>
-
-  <div id="controls" hidden></div>
-
-  <div id="strength">
-   <div class="str-row"><span id="current">原色</span><span class="spacer"></span><span class="str-lbl">強度</span><output id="amount">100%</output></div>
-   <input id="mix" type="range" min="0" max="150" value="100" aria-label="濾鏡強度">
-  </div>
+ <!-- Right Panel: Develop / Inspector Modules -->
+ <aside id="rightPanel">
+  <nav id="devTabs" aria-label="調整分區">
+   <button class="tab-btn active" data-ws="light">光影</button>
+   <button class="tab-btn" data-ws="color">色彩</button>
+   <button class="tab-btn" data-ws="detail">細節</button>
+   <button class="tab-btn" data-ws="mask">遮罩</button>
+   <button class="tab-btn" data-ws="crop">裁切</button>
+  </nav>
+  <div id="controls"></div>
  </aside>
-
- <nav id="rail" aria-label="工作區">
-  <button class="rail-btn active" data-ws="looks"><b data-i="grid"></b><span>濾鏡</span></button>
-  <button class="rail-btn" data-ws="light"><b data-i="sun"></b><span>光影</span></button>
-  <button class="rail-btn" data-ws="color"><b data-i="palette"></b><span>色彩</span></button>
-  <button class="rail-btn" data-ws="detail"><b data-i="spark"></b><span>細節</span></button>
-  <button class="rail-btn" data-ws="mask"><b data-i="layers"></b><span>遮罩</span></button>
-  <button class="rail-btn" data-ws="crop"><b data-i="crop"></b><span>裁切</span></button>
- </nav>
 </main>
+
+<!-- Mobile Bottom Switcher (hidden on desktop) -->
+<nav id="mobDock" aria-label="行動版切換">
+ <button class="mob-btn active" data-m="looks">濾鏡</button>
+ <button class="mob-btn" data-m="light">光影</button>
+ <button class="mob-btn" data-m="color">色彩</button>
+ <button class="mob-btn" data-m="detail">細節</button>
+ <button class="mob-btn" data-m="mask">遮罩</button>
+ <button class="mob-btn" data-m="crop">裁切</button>
+</nav>
 
 <input hidden type=file id="file" accept=".jpg,.jpeg,.png,.webp,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.insp,image/jpeg,image/png">
 <input hidden type=file id="rawfile" accept=".nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,application/octet-stream">
@@ -272,7 +298,7 @@ dialog select,dialog input{font-size:14.5px;margin:6px 0}dialog select option{ba
 <input hidden type=file id="batchFiles" multiple accept=".jpg,.jpeg,.png,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.insp,image/jpeg,image/png">
 <dialog id="modal"><form method="dialog"><button aria-label="關閉" class="close">×</button></form><div id="content"></div></dialog>
 <div id="toast" hidden role="status"></div>
-<div id="drop" hidden>放開以匯入照片（多張自動開啟批量處理）</div>
+<div id="drop" hidden>放開以匯入照片（多張自動進入批量處理）</div>
 <script type="text/plain" id="worker">async function Yt(qt={}){var Ne,c=qt,gr=!!globalThis.window,de=!!globalThis.WorkerGlobalScope,xa=globalThis.process?.versions?.node&&globalThis.process?.type!="renderer",T=de&&globalThis.name=="em-pthread",Gt=[],yr="./this.program",wr=(e,r)=>{throw r},Xt="file:///libraw.js",Be="";function Kt(e){return c.locateFile?c.locateFile(e,Be):Be+e}var ze,Ee;if(gr||de){try{Be=new URL(".",Xt).href}catch{}de&&(Ee=e=>{var r=new XMLHttpRequest;return r.open("GET",e,!1),r.responseType="arraybuffer",r.send(null),new Uint8Array(r.response)}),ze=async e=>{var r=await fetch(e,{credentials:"same-origin"});if(r.ok)return r.arrayBuffer();throw new Error(r.status+" : "+r.url)}}var ce=console.log.bind(console),B=console.error.bind(console),ve,he,Te=!1,re;class A{}class Qt extends A{}class kr extends A{constructor(r){super(),this.excPtr=r}}function f(){q.buffer!=I.buffer&&$e()}var Le,br,Er;if(T){let e=function(r){try{var t=r.data,n=t.cmd;if(n==="load"){let i=[];self.onmessage=o=>i.push(o),Er=()=>{postMessage({cmd:"loaded"});for(let o of i)e(o);self.onmessage=e};for(let o of t.handlers)(!c[o]||c[o].proxy)&&(c[o]=(...s)=>{postMessage({cmd:"callHandler",handler:o,args:s})},o=="print"&&(ce=c[o]),o=="printErr"&&(B=c[o]));q=t.wasmMemory,$e(),he=t.wasmModule,Pr(),je()}else if(n==="run"){cn(t.pthread_ptr),pr(t.pthread_ptr,0,0,1,0,0),k.threadInitTLS(),lr(t.pthread_ptr),He||(Pt(),He=!0);try{vn(t.start_routine,t.arg)}catch(i){if(i!="unwind")throw i}}else t.target==="setimmediate"||(n==="checkMailbox"?He&&xe():n&&(B(`worker: received unknown command ${n}`),B(t)))}catch(i){throw Ft(),i}};var He=!1;self.onunhandledrejection=r=>{throw r.reason||r},self.onmessage=e}var Tr=!1;function $e(){var e=q.buffer;I=new Int8Array(e),Z=new Int16Array(e),V=new Uint8Array(e),pe=new Uint16Array(e),m=new Int32Array(e),y=new Uint32Array(e),Fr=new Float32Array(e),Se=new Float64Array(e),D=new BigInt64Array(e),Ar=new BigUint64Array(e)}function Zt(){if(!T){if(c.wasmMemory)q=c.wasmMemory;else{var e=c.INITIAL_MEMORY||268435456;q=new WebAssembly.Memory({initial:e/65536,maximum:32768,shared:!0})}$e()}}function Jt(){if(c.preRun)for(typeof c.preRun=="function"&&(c.preRun=[c.preRun]);c.preRun.length;)sn(c.preRun.shift());Mr(Or)}function $r(){if(Tr=!0,T)return Er();!c.noFSInit&&!a.initialized&&a.init(),K.init(),fe.Ca(),a.ignorePermissions=!1}function en(){if(!T){if(c.postRun)for(typeof c.postRun=="function"&&(c.postRun=[c.postRun]);c.postRun.length;)dn(c.postRun.shift());Mr(Ir)}}function L(e){c.onAbort?.(e),e=`Aborted(${e})`,B(e),Te=!0,e+=". Build with -sASSERTIONS for more info.";var r=new WebAssembly.RuntimeError(e);throw br?.(r),r}var Ve;function rn(){return c.locateFile?Kt("libraw.wasm"):new URL("libraw.wasm","file:///libraw.js").href}function tn(e){if(e==Ve&&ve)return new Uint8Array(ve);if(Ee)return Ee(e);throw"both async and sync fetching of the wasm failed"}async function nn(e){if(!ve)try{var r=await ze(e);return new Uint8Array(r)}catch{}return tn(e)}async function an(e,r){try{var t=await nn(e),n=await WebAssembly.instantiate(t,r);return n}catch(i){B(`failed to asynchronously prepare wasm: ${i}`),L(i)}}async function on(e,r,t){if(!e)try{var n=fetch(r,{credentials:"same-origin"}),i=await WebAssembly.instantiateStreaming(n,t);return i}catch(o){B(`wasm streaming compile failed: ${o}`),B("falling back to ArrayBuffer instantiation")}return an(r,t)}function Sr(){wa();var e={a:Ht};return e}async function Pr(){function e(s,l){return fe=s.exports,hn(fe.Ja),ya(fe),he=l,fe}function r(s){return e(s.instance,s.module)}var t=Sr();if(c.instantiateWasm)return new Promise((s,l)=>{c.instantiateWasm(t,(u,d)=>{s(e(u,d))})});if(T){var n=new WebAssembly.Instance(he,Sr());return e(n,he)}Ve??=rn();var i=await on(ve,Ve,t),o=r(i);return o}class Cr{name="ExitStatus";constructor(r){this.message=`Program terminated with exit(${r})`,this.status=r}}var Z,m,D,I,Fr,Se,pe,y,Ar,V,Dr=e=>{e.terminate(),e.onmessage=r=>{}},Rr=e=>{var r=k.pthreads[e];k.returnWorkerToPool(r)},Mr=e=>{for(;e.length>0;)e.shift()(c)},Or=[],sn=e=>Or.push(e),ln=e=>{var r=k.getNewWorker();if(!r)return 6;k.runningWorkers.push(r),k.pthreads[e.pthread_ptr]=r,r.pthread_ptr=e.pthread_ptr;var t={cmd:"run",start_routine:e.startRoutine,arg:e.arg,pthread_ptr:e.pthread_ptr};return r.postMessage(t,e.transferList),0},Pe=0,Ye=()=>Ce||Pe>0,W=()=>jt(),R=e=>It(e),un=e=>xt(e),z=(e,r,t,...n)=>{var i=8*n.length*2,o=W(),s=un(i),l=s>>3;for(var u of n)typeof u=="bigint"?((f(),D)[l++]=1n,(f(),D)[l++]=u):((f(),D)[l++]=0n,(f(),Se)[l++]=u);var d=Dt(e,r,i,s,t);return R(o),d};function qe(e){if(T)return z(0,0,1,e);re=e,Ye()||(k.terminateAllThreads(),c.onExit?.(e),Te=!0),wr(e,new Cr(e))}function Wr(e){if(T)return z(1,0,0,e);Ge(e)}var fn=(e,r)=>{if(re=e,T)throw Wr(e),"unwind";qe(e)},Ge=fn,Ur=!Atomics.waitAsync||globalThis.navigator?.userAgent&&Number((navigator.userAgent.match(/Chrom(e|ium)\/([0-9]+)\./)||[])[2])<91,k={unusedWorkers:[],runningWorkers:[],tlsInitFunctions:[],pthreads:{},init(){T||k.initMainThread()},initMainThread(){},terminateAllThreads:()=>{for(var e of k.runningWorkers)Dr(e);for(var e of k.unusedWorkers)Dr(e);k.unusedWorkers=[],k.runningWorkers=[],k.pthreads={}},terminateRuntime:()=>{k.terminateAllThreads();var e=be();Ct(0,0,0,1),Ur||Atomics.notify((f(),m),e>>2)},returnWorkerToPool:e=>{var r=e.pthread_ptr;delete k.pthreads[r],k.unusedWorkers.push(e),k.runningWorkers.splice(k.runningWorkers.indexOf(e),1),e.pthread_ptr=0,Rt(r)},threadInitTLS(){k.tlsInitFunctions.forEach(e=>e())},loadWasmModuleToWorker:e=>new Promise(r=>{e.onmessage=o=>{var s=o.data,l=s.cmd;if(s.targetThread&&s.targetThread!=be()){var u=k.pthreads[s.targetThread];u?u.postMessage(s,s.transferList):B(`worker sent message (${l}) to pthread (${s.targetThread}) that no longer exists`);return}l==="checkMailbox"?xe():l==="spawnThread"?ln(s):l==="cleanupThread"?sr(()=>Rr(s.thread)):l==="loaded"?(e.loaded=!0,r(e)):s.target==="setimmediate"?e.postMessage(s):l==="callHandler"?c[s.handler](...s.args):l&&B(`worker sent an unknown command ${l}`)},e.onerror=o=>{var s="worker sent an error!";throw B(`${s} ${o.filename}:${o.lineno}: ${o.message}`),o};var t=[],n=["onExit","onAbort","print","printErr"];for(var i of n)c.propertyIsEnumerable(i)&&t.push(i);e.postMessage({cmd:"load",handlers:t,wasmMemory:q,wasmModule:he})}),allocateUnusedWorker(){var e;if(c.mainScriptUrlOrBlob){var r=c.mainScriptUrlOrBlob;typeof r!="string"&&(r=URL.createObjectURL(r)),e=new Worker(r,{type:"module",name:"em-pthread"})}else e=new Worker(new URL("libraw.js","file:///libraw.js"),{type:"module",name:"em-pthread"});k.unusedWorkers.push(e)},getNewWorker(){return k.unusedWorkers.length==0&&(k.allocateUnusedWorker(),k.loadWasmModuleToWorker(k.unusedWorkers[0])),k.unusedWorkers.pop()}},Ir=[],dn=e=>Ir.push(e);function cn(e){var r=(f(),y)[e+48>>2],t=(f(),y)[e+52>>2],n=r-t;Ut(r,n),R(r)}var xr=[],M=e=>{var r=xr[e];return r||(xr[e]=r=Lt.get(e)),r},vn=(e,r)=>{Pe=0,Ce=0;var t=M(e)(r);function n(i){if(Ye()){re=i;return}mr(i)}n(t)},Ce=!0,hn=e=>k.tlsInitFunctions.push(e),q,jr=globalThis.TextDecoder&&new TextDecoder,Nr=(e,r,t,n)=>{var i=r+t;if(n)return i;for(;e[r]&&!(r>=i);)++r;return r},te=(e,r=0,t,n)=>{var i=Nr(e,r,t,n);if(i-r>16&&e.buffer&&jr)return jr.decode(e.buffer instanceof ArrayBuffer?e.subarray(r,i):e.slice(r,i));for(var o="";r<i;){var s=e[r++];if(!(s&128)){o+=String.fromCharCode(s);continue}var l=e[r++]&63;if((s&224)==192){o+=String.fromCharCode((s&31)<<6|l);continue}var u=e[r++]&63;if((s&240)==224?s=(s&15)<<12|l<<6|u:s=(s&7)<<18|l<<12|u<<6|e[r++]&63,s<65536)o+=String.fromCharCode(s);else{var d=s-65536;o+=String.fromCharCode(55296|d>>10,56320|d&1023)}}return o},me=(e,r,t)=>e?te((f(),V),e,r,t):"",pn=(e,r,t,n)=>L(`Assertion failed: ${me(e)}, at: `+[r?me(r):"unknown filename",t,n?me(n):"unknown function"]),mn=[],Br=0,_n=e=>{var r=new Xe(e);return r.get_caught()||(r.set_caught(!0),Br--),r.set_rethrown(!1),mn.push(r),zt(e)},ne=null;class Xe{constructor(r){this.excPtr=r,this.ptr=r-24}set_type(r){(f(),y)[this.ptr+4>>2]=r}get_type(){return(f(),y)[this.ptr+4>>2]}set_destructor(r){(f(),y)[this.ptr+8>>2]=r}get_destructor(){return(f(),y)[this.ptr+8>>2]}set_caught(r){r=r?1:0,(f(),I)[this.ptr+12]=r}get_caught(){return(f(),I)[this.ptr+12]!=0}set_rethrown(r){r=r?1:0,(f(),I)[this.ptr+13]=r}get_rethrown(){return(f(),I)[this.ptr+13]!=0}init(r,t){this.set_adjusted_ptr(0),this.set_type(r),this.set_destructor(t)}set_adjusted_ptr(r){(f(),y)[this.ptr+16>>2]=r}get_adjusted_ptr(){return(f(),y)[this.ptr+16>>2]}}var Fe=e=>Wt(e),zr=e=>{var r=ne?.excPtr;if(!r)return Fe(0),0;var t=new Xe(r);t.set_adjusted_ptr(r);var n=t.get_type();if(!n)return Fe(0),r;for(var i of e){if(i===0||i===n)break;var o=t.ptr+16;if(Bt(i,n,o))return Fe(i),r}return Fe(n),r},gn=()=>zr([]),yn=e=>zr([e]),wn=(e,r,t)=>{var n=new Xe(e);throw n.init(r,t),Nt(e),ne=new kr(e),Br++,ne},kn=e=>{throw ne||(ne=new kr(e)),ne},Ae=()=>{var e=(f(),m)[+O.varargs>>2];return O.varargs+=4,e},ie=Ae,E={isAbs:e=>e.charAt(0)==="/",splitPath:e=>{var r=/^(\/?|)([\s\S]*?)((?:\.{1,2}|[^\/]+?|)(\.[^.\/]*|))(?:[\/]*)$/;return r.exec(e).slice(1)},normalizeArray:(e,r)=>{for(var t=0,n=e.length-1;n>=0;n--){var i=e[n];i==="."?e.splice(n,1):i===".."?(e.splice(n,1),t++):t&&(e.splice(n,1),t--)}if(r)for(;t;t--)e.unshift("..");return e},normalize:e=>{var r=E.isAbs(e),t=e.slice(-1)==="/";return e=E.normalizeArray(e.split("/").filter(n=>!!n),!r).join("/"),!e&&!r&&(e="."),e&&t&&(e+="/"),(r?"/":"")+e},dirname:e=>{var r=E.splitPath(e),t=r[0],n=r[1];return!t&&!n?".":(n&&(n=n.slice(0,-1)),t+n)},basename:e=>e&&e.match(/([^\/]+|\/)\/*$/)[1],join:(...e)=>E.normalize(e.join("/")),join2:(e,r)=>E.normalize(e+"/"+r)},bn=()=>e=>(e.set(crypto.getRandomValues(new Uint8Array(e.byteLength))),0),Lr=e=>(Lr=bn())(e),ae={resolve:(...e)=>{for(var r="",t=!1,n=e.length-1;n>=-1&&!t;n--){var i=n>=0?e[n]:a.cwd();if(typeof i!="string")throw new TypeError("Arguments to path.resolve must be strings");if(!i)return"";r=i+"/"+r,t=E.isAbs(i)}return r=E.normalizeArray(r.split("/").filter(o=>!!o),!t).join("/"),(t?"/":"")+r||"."},relative:(e,r)=>{e=ae.resolve(e).slice(1),r=ae.resolve(r).slice(1);function t(d){for(var v=0;v<d.length&&d[v]==="";v++);for(var _=d.length-1;_>=0&&d[_]==="";_--);return v>_?[]:d.slice(v,_-v+1)}for(var n=t(e.split("/")),i=t(r.split("/")),o=Math.min(n.length,i.length),s=o,l=0;l<o;l++)if(n[l]!==i[l]){s=l;break}for(var u=[],l=s;l<n.length;l++)u.push("..");return u=u.concat(i.slice(s)),u.join("/")}},Ke=[],Qe=e=>{for(var r=0,t=0;t<e.length;++t){var n=e.charCodeAt(t);n<=127?r++:n<=2047?r+=2:n>=55296&&n<=57343?(r+=4,++t):r+=3}return r},Hr=(e,r,t,n)=>{if(!(n>0))return 0;for(var i=t,o=t+n-1,s=0;s<e.length;++s){var l=e.codePointAt(s);if(l<=127){if(t>=o)break;r[t++]=l}else if(l<=2047){if(t+1>=o)break;r[t++]=192|l>>6,r[t++]=128|l&63}else if(l<=65535){if(t+2>=o)break;r[t++]=224|l>>12,r[t++]=128|l>>6&63,r[t++]=128|l&63}else{if(t+3>=o)break;r[t++]=240|l>>18,r[t++]=128|l>>12&63,r[t++]=128|l>>6&63,r[t++]=128|l&63,s++}}return r[t]=0,t-i},Ze=(e,r,t)=>{var n=t>0?t:Qe(e)+1,i=new Array(n),o=Hr(e,i,0,i.length);return r&&(i.length=o),i},En=()=>{if(!Ke.length){var e=null;if(globalThis.window?.prompt&&(e=window.prompt("Input: "),e!==null&&(e+=`
 `)),!e)return null;Ke=Ze(e,!0)}return Ke.shift()},K={ttys:[],init(){},shutdown(){},register(e,r){K.ttys[e]={input:[],output:[],ops:r},a.registerDevice(e,K.stream_ops)},stream_ops:{open(e){var r=K.ttys[e.node.rdev];if(!r)throw new a.ErrnoError(43);e.tty=r,e.seekable=!1},close(e){e.tty.ops.fsync(e.tty)},fsync(e){e.tty.ops.fsync(e.tty)},read(e,r,t,n,i){if(!e.tty||!e.tty.ops.get_char)throw new a.ErrnoError(60);for(var o=0,s=0;s<n;s++){var l;try{l=e.tty.ops.get_char(e.tty)}catch{throw new a.ErrnoError(29)}if(l===void 0&&o===0)throw new a.ErrnoError(6);if(l==null)break;o++,r[t+s]=l}return o&&(e.node.atime=Date.now()),o},write(e,r,t,n,i){if(!e.tty||!e.tty.ops.put_char)throw new a.ErrnoError(60);try{for(var o=0;o<n;o++)e.tty.ops.put_char(e.tty,r[t+o])}catch{throw new a.ErrnoError(29)}return n&&(e.node.mtime=e.node.ctime=Date.now()),o}},default_tty_ops:{get_char(e){return En()},put_char(e,r){r===null||r===10?(ce(te(e.output)),e.output=[]):r!=0&&e.output.push(r)},fsync(e){e.output?.length>0&&(ce(te(e.output)),e.output=[])},ioctl_tcgets(e){return{c_iflag:25856,c_oflag:5,c_cflag:191,c_lflag:35387,c_cc:[3,28,127,21,4,0,1,0,17,19,26,0,18,15,23,22,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}},ioctl_tcsets(e,r,t){return 0},ioctl_tiocgwinsz(e){return[24,80]}},default_tty1_ops:{put_char(e,r){r===null||r===10?(B(te(e.output)),e.output=[]):r!=0&&e.output.push(r)},fsync(e){e.output?.length>0&&(B(te(e.output)),e.output=[])}}},Vr=e=>{L()},g={ops_table:null,mount(e){return g.createNode(null,"/",16895,0)},createNode(e,r,t,n){if(a.isBlkdev(t)||a.isFIFO(t))throw new a.ErrnoError(63);g.ops_table||={dir:{node:{getattr:g.node_ops.getattr,setattr:g.node_ops.setattr,lookup:g.node_ops.lookup,mknod:g.node_ops.mknod,rename:g.node_ops.rename,unlink:g.node_ops.unlink,rmdir:g.node_ops.rmdir,readdir:g.node_ops.readdir,symlink:g.node_ops.symlink},stream:{llseek:g.stream_ops.llseek}},file:{node:{getattr:g.node_ops.getattr,setattr:g.node_ops.setattr},stream:{llseek:g.stream_ops.llseek,read:g.stream_ops.read,write:g.stream_ops.write,mmap:g.stream_ops.mmap,msync:g.stream_ops.msync}},link:{node:{getattr:g.node_ops.getattr,setattr:g.node_ops.setattr,readlink:g.node_ops.readlink},stream:{}},chrdev:{node:{getattr:g.node_ops.getattr,setattr:g.node_ops.setattr},stream:a.chrdev_stream_ops}};var i=a.createNode(e,r,t,n);return a.isDir(i.mode)?(i.node_ops=g.ops_table.dir.node,i.stream_ops=g.ops_table.dir.stream,i.contents={}):a.isFile(i.mode)?(i.node_ops=g.ops_table.file.node,i.stream_ops=g.ops_table.file.stream,i.usedBytes=0,i.contents=g.emptyFileContents??=new Uint8Array(0)):a.isLink(i.mode)?(i.node_ops=g.ops_table.link.node,i.stream_ops=g.ops_table.link.stream):a.isChrdev(i.mode)&&(i.node_ops=g.ops_table.chrdev.node,i.stream_ops=g.ops_table.chrdev.stream),i.atime=i.mtime=i.ctime=Date.now(),e&&(e.contents[r]=i,e.atime=e.mtime=e.ctime=i.atime),i},getFileDataAsTypedArray(e){return e.contents.subarray(0,e.usedBytes)},expandFileStorage(e,r){var t=e.contents.length;if(!(t>=r)){var n=1024*1024;r=Math.max(r,t*(t<n?2:1.125)>>>0),t&&(r=Math.max(r,256));var i=g.getFileDataAsTypedArray(e);e.contents=new Uint8Array(r),e.contents.set(i)}},resizeFileStorage(e,r){if(e.usedBytes!=r){var t=e.contents;e.contents=new Uint8Array(r),e.contents.set(t.subarray(0,Math.min(r,e.usedBytes))),e.usedBytes=r}},node_ops:{getattr(e){var r={};return r.dev=a.isChrdev(e.mode)?e.id:1,r.ino=e.id,r.mode=e.mode,r.nlink=1,r.uid=0,r.gid=0,r.rdev=e.rdev,a.isDir(e.mode)?r.size=4096:a.isFile(e.mode)?r.size=e.usedBytes:a.isLink(e.mode)?r.size=e.link.length:r.size=0,r.atime=new Date(e.atime),r.mtime=new Date(e.mtime),r.ctime=new Date(e.ctime),r.blksize=4096,r.blocks=Math.ceil(r.size/r.blksize),r},setattr(e,r){for(let t of["mode","atime","mtime","ctime"])r[t]!=null&&(e[t]=r[t]);r.size!==void 0&&g.resizeFileStorage(e,r.size)},lookup(e,r){throw g.doesNotExistError||(g.doesNotExistError=new a.ErrnoError(44),g.doesNotExistError.stack="<generic error, no stack>"),g.doesNotExistError},mknod(e,r,t,n){return g.createNode(e,r,t,n)},rename(e,r,t){var n;try{n=a.lookupNode(r,t)}catch{}if(n){if(a.isDir(e.mode))for(var i in n.contents)throw new a.ErrnoError(55);a.hashRemoveNode(n)}delete e.parent.contents[e.name],r.contents[t]=e,e.name=t,r.ctime=r.mtime=e.parent.ctime=e.parent.mtime=Date.now()},unlink(e,r){delete e.contents[r],e.ctime=e.mtime=Date.now()},rmdir(e,r){var t=a.lookupNode(e,r);for(var n in t.contents)throw new a.ErrnoError(55);delete e.contents[r],e.ctime=e.mtime=Date.now()},readdir(e){return[".","..",...Object.keys(e.contents)]},symlink(e,r,t){var n=g.createNode(e,r,41471,0);return n.link=t,n},readlink(e){if(!a.isLink(e.mode))throw new a.ErrnoError(28);return e.link}},stream_ops:{read(e,r,t,n,i){var o=e.node.contents;if(i>=e.node.usedBytes)return 0;var s=Math.min(e.node.usedBytes-i,n);return r.set(o.subarray(i,i+s),t),s},write(e,r,t,n,i,o){if(r.buffer===(f(),I).buffer&&(o=!1),!n)return 0;var s=e.node;return s.mtime=s.ctime=Date.now(),o?(s.contents=r.subarray(t,t+n),s.usedBytes=n):s.usedBytes===0&&i===0?(s.contents=r.slice(t,t+n),s.usedBytes=n):(g.expandFileStorage(s,i+n),s.contents.set(r.subarray(t,t+n),i),s.usedBytes=Math.max(s.usedBytes,i+n)),n},llseek(e,r,t){var n=r;if(t===1?n+=e.position:t===2&&a.isFile(e.node.mode)&&(n+=e.node.usedBytes),n<0)throw new a.ErrnoError(28);return n},mmap(e,r,t,n,i){if(!a.isFile(e.node.mode))throw new a.ErrnoError(43);var o,s,l=e.node.contents;if(!(i&2)&&l.buffer===(f(),I).buffer)s=!1,o=l.byteOffset;else{if(s=!0,o=Vr(r),!o)throw new a.ErrnoError(48);l&&((t>0||t+r<l.length)&&(l.subarray?l=l.subarray(t,t+r):l=Array.prototype.slice.call(l,t,t+r)),(f(),I).set(l,o))}return{ptr:o,allocated:s}},msync(e,r,t,n,i){return g.stream_ops.write(e,r,0,n,t,!1),0}}},Tn=e=>{if(typeof e!="string")return e;var r={r:0,"r+":2,w:577,"w+":578,a:1089,"a+":1090},t=r[e];if(typeof t>"u")throw new Error(`Unknown file open mode: ${e}`);return t},Yr=e=>(typeof e=="string"&&(e=Ze(e,!0)),e.subarray||(e=new Uint8Array(e)),e),Je=(e,r)=>{var t=0;return e&&(t|=365),r&&(t|=146),t},$n=async e=>{var r=await ze(e);return new Uint8Array(r)},Sn=(...e)=>a.createDataFile(...e),Pn=e=>e,J=0,_e=null,Cn=e=>{if(J--,c.monitorRunDependencies?.(J),J==0&&_e){var r=_e;_e=null,r()}},Fn=e=>{J++,c.monitorRunDependencies?.(J)},qr=[],An=async(e,r)=>{typeof Browser<"u"&&Browser.init();for(var t of qr)if(t.canHandle(r))return t.handle(e,r);return e},Gr=async(e,r,t,n,i,o,s,l)=>{var u=r?ae.resolve(E.join2(e,r)):e,d=Pn(`cp ${u}`);Fn(d);try{var v=t;typeof t=="string"&&(v=await $n(t)),v=await An(v,u),l?.(),o||Sn(e,r,v,n,i,s)}finally{Cn(d)}},Dn=(e,r,t,n,i,o,s,l,u,d)=>{Gr(e,r,t,n,i,l,u,d).then(o).catch(s)},a={root:null,mounts:[],devices:{},streams:[],nextInode:1,nameTable:null,currentPath:"/",initialized:!1,ignorePermissions:!0,filesystems:null,syncFSRequests:0,ErrnoError:class{name="ErrnoError";constructor(e){this.errno=e}},FSStream:class{shared={};get object(){return this.node}set object(e){this.node=e}get isRead(){return(this.flags&2097155)!==1}get isWrite(){return(this.flags&2097155)!==0}get isAppend(){return this.flags&1024}get flags(){return this.shared.flags}set flags(e){this.shared.flags=e}get position(){return this.shared.position}set position(e){this.shared.position=e}},FSNode:class{node_ops={};stream_ops={};readMode=365;writeMode=146;mounted=null;constructor(e,r,t,n){e||(e=this),this.parent=e,this.mount=e.mount,this.id=a.nextInode++,this.name=r,this.mode=t,this.rdev=n,this.atime=this.mtime=this.ctime=Date.now()}get read(){return(this.mode&this.readMode)===this.readMode}set read(e){e?this.mode|=this.readMode:this.mode&=~this.readMode}get write(){return(this.mode&this.writeMode)===this.writeMode}set write(e){e?this.mode|=this.writeMode:this.mode&=~this.writeMode}get isFolder(){return a.isDir(this.mode)}get isDevice(){return a.isChrdev(this.mode)}},lookupPath(e,r={}){if(!e)throw new a.ErrnoError(44);r.follow_mount??=!0,E.isAbs(e)||(e=a.cwd()+"/"+e);e:for(var t=0;t<40;t++){for(var n=e.split("/").filter(d=>!!d),i=a.root,o="/",s=0;s<n.length;s++){var l=s===n.length-1;if(l&&r.parent)break;if(n[s]!=="."){if(n[s]===".."){if(o=E.dirname(o),a.isRoot(i)){e=o+"/"+n.slice(s+1).join("/"),t--;continue e}else i=i.parent;continue}o=E.join2(o,n[s]);try{i=a.lookupNode(i,n[s])}catch(d){if(d?.errno===44&&l&&r.noent_okay)return{path:o};throw d}if(a.isMountpoint(i)&&(!l||r.follow_mount)&&(i=i.mounted.root),a.isLink(i.mode)&&(!l||r.follow)){if(!i.node_ops.readlink)throw new a.ErrnoError(52);var u=i.node_ops.readlink(i);E.isAbs(u)||(u=E.dirname(o)+"/"+u),e=u+"/"+n.slice(s+1).join("/");continue e}}}return{path:o,node:i}}throw new a.ErrnoError(32)},getPath(e){for(var r;;){if(a.isRoot(e)){var t=e.mount.mountpoint;return r?t[t.length-1]!=="/"?`${t}/${r}`:t+r:t}r=r?`${e.name}/${r}`:e.name,e=e.parent}},hashName(e,r){for(var t=0,n=0;n<r.length;n++)t=(t<<5)-t+r.charCodeAt(n)|0;return(e+t>>>0)%a.nameTable.length},hashAddNode(e){var r=a.hashName(e.parent.id,e.name);e.name_next=a.nameTable[r],a.nameTable[r]=e},hashRemoveNode(e){var r=a.hashName(e.parent.id,e.name);if(a.nameTable[r]===e)a.nameTable[r]=e.name_next;else for(var t=a.nameTable[r];t;){if(t.name_next===e){t.name_next=e.name_next;break}t=t.name_next}},lookupNode(e,r){var t=a.mayLookup(e);if(t)throw new a.ErrnoError(t);for(var n=a.hashName(e.id,r),i=a.nameTable[n];i;i=i.name_next){var o=i.name;if(i.parent.id===e.id&&o===r)return i}return a.lookup(e,r)},createNode(e,r,t,n){var i=new a.FSNode(e,r,t,n);return a.hashAddNode(i),i},destroyNode(e){a.hashRemoveNode(e)},isRoot(e){return e===e.parent},isMountpoint(e){return!!e.mounted},isFile(e){return(e&61440)===32768},isDir(e){return(e&61440)===16384},isLink(e){return(e&61440)===40960},isChrdev(e){return(e&61440)===8192},isBlkdev(e){return(e&61440)===24576},isFIFO(e){return(e&61440)===4096},isSocket(e){return(e&49152)===49152},flagsToPermissionString(e){var r=["r","w","rw"][e&3];return e&512&&(r+="w"),r},nodePermissions(e,r){return a.ignorePermissions?0:r.includes("r")&&!(e.mode&292)||r.includes("w")&&!(e.mode&146)||r.includes("x")&&!(e.mode&73)?2:0},mayLookup(e){if(!a.isDir(e.mode))return 54;var r=a.nodePermissions(e,"x");return r||(e.node_ops.lookup?0:2)},mayCreate(e,r){if(!a.isDir(e.mode))return 54;try{var t=a.lookupNode(e,r);return 20}catch{}return a.nodePermissions(e,"wx")},mayDelete(e,r,t){var n;try{n=a.lookupNode(e,r)}catch(o){return o.errno}var i=a.nodePermissions(e,"wx");if(i)return i;if(t){if(!a.isDir(n.mode))return 54;if(a.isRoot(n)||a.getPath(n)===a.cwd())return 10}else if(a.isDir(n.mode))return 31;return 0},mayOpen(e,r){if(!e)return 44;if(a.isLink(e.mode))return 32;var t=a.flagsToPermissionString(r);return a.isDir(e.mode)&&(t!=="r"||r&576)?31:a.nodePermissions(e,t)},checkOpExists(e,r){if(!e)throw new a.ErrnoError(r);return e},MAX_OPEN_FDS:4096,nextfd(){for(var e=0;e<=a.MAX_OPEN_FDS;e++)if(!a.streams[e])return e;throw new a.ErrnoError(33)},getStreamChecked(e){var r=a.getStream(e);if(!r)throw new a.ErrnoError(8);return r},getStream:e=>a.streams[e],createStream(e,r=-1){return e=Object.assign(new a.FSStream,e),r==-1&&(r=a.nextfd()),e.fd=r,a.streams[r]=e,e},closeStream(e){a.streams[e]=null},dupStream(e,r=-1){var t=a.createStream(e,r);return t.stream_ops?.dup?.(t),t},doSetAttr(e,r,t){var n=e?.stream_ops.setattr,i=n?e:r;n??=r.node_ops.setattr,a.checkOpExists(n,63);try{n(i,t)}catch(o){throw o instanceof RangeError?new a.ErrnoError(22):o}},chrdev_stream_ops:{open(e){var r=a.getDevice(e.node.rdev);e.stream_ops=r.stream_ops,e.stream_ops.open?.(e)},llseek(){throw new a.ErrnoError(70)}},major:e=>e>>8,minor:e=>e&255,makedev:(e,r)=>e<<8|r,registerDevice(e,r){a.devices[e]={stream_ops:r}},getDevice:e=>a.devices[e],getMounts(e){for(var r=[],t=[e];t.length;){var n=t.pop();r.push(n),t.push(...n.mounts)}return r},syncfs(e,r){typeof e=="function"&&(r=e,e=!1),a.syncFSRequests++,a.syncFSRequests>1&&B(`warning: ${a.syncFSRequests} FS.syncfs operations in flight at once, probably just doing extra work`);var t=a.getMounts(a.root.mount),n=0;function i(l){return a.syncFSRequests--,r(l)}function o(l){if(l)return o.errored?void 0:(o.errored=!0,i(l));++n>=t.length&&i(null)}for(var s of t)s.type.syncfs?s.type.syncfs(s,e,o):o(null)},mount(e,r,t){var n=t==="/",i=!t,o;if(n&&a.root)throw new a.ErrnoError(10);if(!n&&!i){var s=a.lookupPath(t,{follow_mount:!1});if(t=s.path,o=s.node,a.isMountpoint(o))throw new a.ErrnoError(10);if(!a.isDir(o.mode))throw new a.ErrnoError(54)}var l={type:e,opts:r,mountpoint:t,mounts:[]},u=e.mount(l);return u.mount=l,l.root=u,n?a.root=u:o&&(o.mounted=l,o.mount&&o.mount.mounts.push(l)),u},unmount(e){var r=a.lookupPath(e,{follow_mount:!1});if(!a.isMountpoint(r.node))throw new a.ErrnoError(28);var t=r.node,n=t.mounted,i=a.getMounts(n);for(var[o,s]of Object.entries(a.nameTable))for(;s;){var l=s.name_next;i.includes(s.mount)&&a.destroyNode(s),s=l}t.mounted=null;var u=t.mount.mounts.indexOf(n);t.mount.mounts.splice(u,1)},lookup(e,r){return e.node_ops.lookup(e,r)},mknod(e,r,t){var n=a.lookupPath(e,{parent:!0}),i=n.node,o=E.basename(e);if(!o)throw new a.ErrnoError(28);if(o==="."||o==="..")throw new a.ErrnoError(20);var s=a.mayCreate(i,o);if(s)throw new a.ErrnoError(s);if(!i.node_ops.mknod)throw new a.ErrnoError(63);return i.node_ops.mknod(i,o,r,t)},statfs(e){return a.statfsNode(a.lookupPath(e,{follow:!0}).node)},statfsStream(e){return a.statfsNode(e.node)},statfsNode(e){var r={bsize:4096,frsize:4096,blocks:1e6,bfree:5e5,bavail:5e5,files:a.nextInode,ffree:a.nextInode-1,fsid:42,flags:2,namelen:255};return e.node_ops.statfs&&Object.assign(r,e.node_ops.statfs(e.mount.opts.root)),r},create(e,r=438){return r&=4095,r|=32768,a.mknod(e,r,0)},mkdir(e,r=511){return r&=1023,r|=16384,a.mknod(e,r,0)},mkdirTree(e,r){var t=e.split("/"),n="";for(var i of t)if(i){(n||E.isAbs(e))&&(n+="/"),n+=i;try{a.mkdir(n,r)}catch(o){if(o.errno!=20)throw o}}},mkdev(e,r,t){return typeof t>"u"&&(t=r,r=438),r|=8192,a.mknod(e,r,t)},symlink(e,r){if(!ae.resolve(e))throw new a.ErrnoError(44);var t=a.lookupPath(r,{parent:!0}),n=t.node;if(!n)throw new a.ErrnoError(44);var i=E.basename(r),o=a.mayCreate(n,i);if(o)throw new a.ErrnoError(o);if(!n.node_ops.symlink)throw new a.ErrnoError(63);return n.node_ops.symlink(n,i,e)},rename(e,r){var t=E.dirname(e),n=E.dirname(r),i=E.basename(e),o=E.basename(r),s,l,u;if(s=a.lookupPath(e,{parent:!0}),l=s.node,s=a.lookupPath(r,{parent:!0}),u=s.node,!l||!u)throw new a.ErrnoError(44);if(l.mount!==u.mount)throw new a.ErrnoError(75);var d=a.lookupNode(l,i),v=ae.relative(e,n);if(v.charAt(0)!==".")throw new a.ErrnoError(28);if(v=ae.relative(r,t),v.charAt(0)!==".")throw new a.ErrnoError(55);var _;try{_=a.lookupNode(u,o)}catch{}if(d!==_){var p=a.isDir(d.mode),h=a.mayDelete(l,i,p);if(h)throw new a.ErrnoError(h);if(h=_?a.mayDelete(u,o,p):a.mayCreate(u,o),h)throw new a.ErrnoError(h);if(!l.node_ops.rename)throw new a.ErrnoError(63);if(a.isMountpoint(d)||_&&a.isMountpoint(_))throw new a.ErrnoError(10);if(u!==l&&(h=a.nodePermissions(l,"w"),h))throw new a.ErrnoError(h);a.hashRemoveNode(d);try{l.node_ops.rename(d,u,o),d.parent=u}catch(w){throw w}finally{a.hashAddNode(d)}}},rmdir(e){var r=a.lookupPath(e,{parent:!0}),t=r.node,n=E.basename(e),i=a.lookupNode(t,n),o=a.mayDelete(t,n,!0);if(o)throw new a.ErrnoError(o);if(!t.node_ops.rmdir)throw new a.ErrnoError(63);if(a.isMountpoint(i))throw new a.ErrnoError(10);t.node_ops.rmdir(t,n),a.destroyNode(i)},readdir(e){var r=a.lookupPath(e,{follow:!0}),t=r.node,n=a.checkOpExists(t.node_ops.readdir,54);return n(t)},unlink(e){var r=a.lookupPath(e,{parent:!0}),t=r.node;if(!t)throw new a.ErrnoError(44);var n=E.basename(e),i=a.lookupNode(t,n),o=a.mayDelete(t,n,!1);if(o)throw new a.ErrnoError(o);if(!t.node_ops.unlink)throw new a.ErrnoError(63);if(a.isMountpoint(i))throw new a.ErrnoError(10);t.node_ops.unlink(t,n),a.destroyNode(i)},readlink(e){var r=a.lookupPath(e),t=r.node;if(!t)throw new a.ErrnoError(44);if(!t.node_ops.readlink)throw new a.ErrnoError(28);return t.node_ops.readlink(t)},stat(e,r){var t=a.lookupPath(e,{follow:!r}),n=t.node,i=a.checkOpExists(n.node_ops.getattr,63);return i(n)},fstat(e){var r=a.getStreamChecked(e),t=r.node,n=r.stream_ops.getattr,i=n?r:t;return n??=t.node_ops.getattr,a.checkOpExists(n,63),n(i)},lstat(e){return a.stat(e,!0)},doChmod(e,r,t,n){a.doSetAttr(e,r,{mode:t&4095|r.mode&-4096,ctime:Date.now(),dontFollow:n})},chmod(e,r,t){var n;if(typeof e=="string"){var i=a.lookupPath(e,{follow:!t});n=i.node}else n=e;a.doChmod(null,n,r,t)},lchmod(e,r){a.chmod(e,r,!0)},fchmod(e,r){var t=a.getStreamChecked(e);a.doChmod(t,t.node,r,!1)},doChown(e,r,t){a.doSetAttr(e,r,{timestamp:Date.now(),dontFollow:t})},chown(e,r,t,n){var i;if(typeof e=="string"){var o=a.lookupPath(e,{follow:!n});i=o.node}else i=e;a.doChown(null,i,n)},lchown(e,r,t){a.chown(e,r,t,!0)},fchown(e,r,t){var n=a.getStreamChecked(e);a.doChown(n,n.node,!1)},doTruncate(e,r,t){if(a.isDir(r.mode))throw new a.ErrnoError(31);if(!a.isFile(r.mode))throw new a.ErrnoError(28);var n=a.nodePermissions(r,"w");if(n)throw new a.ErrnoError(n);a.doSetAttr(e,r,{size:t,timestamp:Date.now()})},truncate(e,r){if(r<0)throw new a.ErrnoError(28);var t;if(typeof e=="string"){var n=a.lookupPath(e,{follow:!0});t=n.node}else t=e;a.doTruncate(null,t,r)},ftruncate(e,r){var t=a.getStreamChecked(e);if(r<0||(t.flags&2097155)===0)throw new a.ErrnoError(28);a.doTruncate(t,t.node,r)},utime(e,r,t){var n=a.lookupPath(e,{follow:!0}),i=n.node,o=a.checkOpExists(i.node_ops.setattr,63);o(i,{atime:r,mtime:t})},open(e,r,t=438){if(e==="")throw new a.ErrnoError(44);r=Tn(r),r&64?t=t&4095|32768:t=0;var n,i;if(typeof e=="object")n=e;else{i=e.endsWith("/");var o=a.lookupPath(e,{follow:!(r&131072),noent_okay:!0});n=o.node,e=o.path}var s=!1;if(r&64)if(n){if(r&128)throw new a.ErrnoError(20)}else{if(i)throw new a.ErrnoError(31);n=a.mknod(e,t|511,0),s=!0}if(!n)throw new a.ErrnoError(44);if(a.isChrdev(n.mode)&&(r&=-513),r&65536&&!a.isDir(n.mode))throw new a.ErrnoError(54);if(!s){var l=a.mayOpen(n,r);if(l)throw new a.ErrnoError(l)}r&512&&!s&&a.truncate(n,0),r&=-131713;var u=a.createStream({node:n,path:a.getPath(n),flags:r,seekable:!0,position:0,stream_ops:n.stream_ops,ungotten:[],error:!1});return u.stream_ops.open&&u.stream_ops.open(u),s&&a.chmod(n,t&511),u},close(e){if(a.isClosed(e))throw new a.ErrnoError(8);e.getdents&&(e.getdents=null);try{e.stream_ops.close&&e.stream_ops.close(e)}catch(r){throw r}finally{a.closeStream(e.fd)}e.fd=null},isClosed(e){return e.fd===null},llseek(e,r,t){if(a.isClosed(e))throw new a.ErrnoError(8);if(!e.seekable||!e.stream_ops.llseek)throw new a.ErrnoError(70);if(t!=0&&t!=1&&t!=2)throw new a.ErrnoError(28);return e.position=e.stream_ops.llseek(e,r,t),e.ungotten=[],e.position},read(e,r,t,n,i){if(n<0||i<0)throw new a.ErrnoError(28);if(a.isClosed(e))throw new a.ErrnoError(8);if((e.flags&2097155)===1)throw new a.ErrnoError(8);if(a.isDir(e.node.mode))throw new a.ErrnoError(31);if(!e.stream_ops.read)throw new a.ErrnoError(28);var o=typeof i<"u";if(!o)i=e.position;else if(!e.seekable)throw new a.ErrnoError(70);var s=e.stream_ops.read(e,r,t,n,i);return o||(e.position+=s),s},write(e,r,t,n,i,o){if(n<0||i<0)throw new a.ErrnoError(28);if(a.isClosed(e))throw new a.ErrnoError(8);if((e.flags&2097155)===0)throw new a.ErrnoError(8);if(a.isDir(e.node.mode))throw new a.ErrnoError(31);if(!e.stream_ops.write)throw new a.ErrnoError(28);e.seekable&&e.flags&1024&&a.llseek(e,0,2);var s=typeof i<"u";if(!s)i=e.position;else if(!e.seekable)throw new a.ErrnoError(70);var l=e.stream_ops.write(e,r,t,n,i,o);return s||(e.position+=l),l},mmap(e,r,t,n,i){if((n&2)!==0&&(i&2)===0&&(e.flags&2097155)!==2)throw new a.ErrnoError(2);if((e.flags&2097155)===1)throw new a.ErrnoError(2);if(!e.stream_ops.mmap)throw new a.ErrnoError(43);if(!r)throw new a.ErrnoError(28);return e.stream_ops.mmap(e,r,t,n,i)},msync(e,r,t,n,i){return e.stream_ops.msync?e.stream_ops.msync(e,r,t,n,i):0},ioctl(e,r,t){if(!e.stream_ops.ioctl)throw new a.ErrnoError(59);return e.stream_ops.ioctl(e,r,t)},readFile(e,r={}){r.flags=r.flags||0,r.encoding=r.encoding||"binary",r.encoding!=="utf8"&&r.encoding!=="binary"&&L(`Invalid encoding type "${r.encoding}"`);var t=a.open(e,r.flags),n=a.stat(e),i=n.size,o=new Uint8Array(i);return a.read(t,o,0,i,0),r.encoding==="utf8"&&(o=te(o)),a.close(t),o},writeFile(e,r,t={}){t.flags=t.flags||577;var n=a.open(e,t.flags,t.mode);r=Yr(r),a.write(n,r,0,r.byteLength,void 0,t.canOwn),a.close(n)},cwd:()=>a.currentPath,chdir(e){var r=a.lookupPath(e,{follow:!0});if(r.node===null)throw new a.ErrnoError(44);if(!a.isDir(r.node.mode))throw new a.ErrnoError(54);var t=a.nodePermissions(r.node,"x");if(t)throw new a.ErrnoError(t);a.currentPath=r.path},createDefaultDirectories(){a.mkdir("/tmp"),a.mkdir("/home"),a.mkdir("/home/web_user")},createDefaultDevices(){a.mkdir("/dev"),a.registerDevice(a.makedev(1,3),{read:()=>0,write:(n,i,o,s,l)=>s,llseek:()=>0}),a.mkdev("/dev/null",a.makedev(1,3)),K.register(a.makedev(5,0),K.default_tty_ops),K.register(a.makedev(6,0),K.default_tty1_ops),a.mkdev("/dev/tty",a.makedev(5,0)),a.mkdev("/dev/tty1",a.makedev(6,0));var e=new Uint8Array(1024),r=0,t=()=>(r===0&&(Lr(e),r=e.byteLength),e[--r]);a.createDevice("/dev","random",t),a.createDevice("/dev","urandom",t),a.mkdir("/dev/shm"),a.mkdir("/dev/shm/tmp")},createSpecialDirectories(){a.mkdir("/proc");var e=a.mkdir("/proc/self");a.mkdir("/proc/self/fd"),a.mount({mount(){var r=a.createNode(e,"fd",16895,73);return r.stream_ops={llseek:g.stream_ops.llseek},r.node_ops={lookup(t,n){var i=+n,o=a.getStreamChecked(i),s={parent:null,mount:{mountpoint:"fake"},node_ops:{readlink:()=>o.path},id:i+1};return s.parent=s,s},readdir(){return Array.from(a.streams.entries()).filter(([t,n])=>n).map(([t,n])=>t.toString())}},r}},{},"/proc/self/fd")},createStandardStreams(e,r,t){e?a.createDevice("/dev","stdin",e):a.symlink("/dev/tty","/dev/stdin"),r?a.createDevice("/dev","stdout",null,r):a.symlink("/dev/tty","/dev/stdout"),t?a.createDevice("/dev","stderr",null,t):a.symlink("/dev/tty1","/dev/stderr");var n=a.open("/dev/stdin",0),i=a.open("/dev/stdout",1),o=a.open("/dev/stderr",1)},staticInit(){a.nameTable=new Array(4096),a.mount(g,{},"/"),a.createDefaultDirectories(),a.createDefaultDevices(),a.createSpecialDirectories(),a.filesystems={MEMFS:g}},init(e,r,t){a.initialized=!0,e??=c.stdin,r??=c.stdout,t??=c.stderr,a.createStandardStreams(e,r,t)},quit(){a.initialized=!1;for(var e of a.streams)e&&a.close(e)},findObject(e,r){var t=a.analyzePath(e,r);return t.exists?t.object:null},analyzePath(e,r){try{var t=a.lookupPath(e,{follow:!r});e=t.path}catch{}var n={isRoot:!1,exists:!1,error:0,name:null,path:null,object:null,parentExists:!1,parentPath:null,parentObject:null};try{var t=a.lookupPath(e,{parent:!0});n.parentExists=!0,n.parentPath=t.path,n.parentObject=t.node,n.name=E.basename(e),t=a.lookupPath(e,{follow:!r}),n.exists=!0,n.path=t.path,n.object=t.node,n.name=t.node.name,n.isRoot=t.path==="/"}catch(i){n.error=i.errno}return n},createPath(e,r,t,n){e=typeof e=="string"?e:a.getPath(e);for(var i=r.split("/").reverse();i.length;){var o=i.pop();if(o){var s=E.join2(e,o);try{a.mkdir(s)}catch(l){if(l.errno!=20)throw l}e=s}}return s},createFile(e,r,t,n,i){var o=E.join2(typeof e=="string"?e:a.getPath(e),r),s=Je(n,i);return a.create(o,s)},createDataFile(e,r,t,n,i,o){var s=r;e&&(e=typeof e=="string"?e:a.getPath(e),s=r?E.join2(e,r):e);var l=Je(n,i),u=a.create(s,l);if(t){t=Yr(t),a.chmod(u,l|146);var d=a.open(u,577);a.write(d,t,0,t.length,0,o),a.close(d),a.chmod(u,l)}},createDevice(e,r,t,n){var i=E.join2(typeof e=="string"?e:a.getPath(e),r),o=Je(!!t,!!n);a.createDevice.major??=64;var s=a.makedev(a.createDevice.major++,0);return a.registerDevice(s,{open(l){l.seekable=!1},close(l){n?.buffer?.length&&n(10)},read(l,u,d,v,_){for(var p=0,h=0;h<v;h++){var w;try{w=t()}catch{throw new a.ErrnoError(29)}if(w===void 0&&p===0)throw new a.ErrnoError(6);if(w==null)break;p++,u[d+h]=w}return p&&(l.node.atime=Date.now()),p},write(l,u,d,v,_){for(var p=0;p<v;p++)try{n(u[d+p])}catch{throw new a.ErrnoError(29)}return v&&(l.node.mtime=l.node.ctime=Date.now()),p}}),a.mkdev(i,o,s)},forceLoadFile(e){if(e.isDevice||e.isFolder||e.link||e.contents)return!0;if(globalThis.XMLHttpRequest)L("Lazy loading should have been performed (contents set) in createLazyFile, but it was not. Lazy loading only works in web workers. Use --embed-file or --preload-file in emcc on the main thread.");else try{e.contents=Ee(e.url)}catch{throw new a.ErrnoError(29)}},createLazyFile(e,r,t,n,i){class o{lengthKnown=!1;chunks=[];get(p){if(!(p>this.length-1||p<0)){var h=p%this.chunkSize,w=p/this.chunkSize|0;return this.getter(w)[h]}}setDataGetter(p){this.getter=p}cacheLength(){var p=new XMLHttpRequest;p.open("HEAD",t,!1),p.send(null),p.status>=200&&p.status<300||p.status===304||L("Couldn't load "+t+". Status: "+p.status);var h=Number(p.getResponseHeader("Content-length")),w,$=(w=p.getResponseHeader("Accept-Ranges"))&&w==="bytes",C=(w=p.getResponseHeader("Content-Encoding"))&&w==="gzip",S=1024*1024;$||(S=h);var N=(H,X)=>{H>X&&L("invalid range ("+H+", "+X+") or no bytes requested!"),X>h-1&&L("only "+h+" bytes available! programmer error!");var F=new XMLHttpRequest;return F.open("GET",t,!1),h!==S&&F.setRequestHeader("Range","bytes="+H+"-"+X),F.responseType="arraybuffer",F.overrideMimeType&&F.overrideMimeType("text/plain; charset=x-user-defined"),F.send(null),F.status>=200&&F.status<300||F.status===304||L("Couldn't load "+t+". Status: "+F.status),F.response!==void 0?new Uint8Array(F.response||[]):Ze(F.responseText||"",!0)},x=this;x.setDataGetter(H=>{var X=H*S,F=(H+1)*S-1;return F=Math.min(F,h-1),typeof x.chunks[H]>"u"&&(x.chunks[H]=N(X,F)),typeof x.chunks[H]>"u"&&L("doXHR failed!"),x.chunks[H]}),(C||!h)&&(S=h=1,h=this.getter(0).length,S=h,ce("LazyFiles on gzip forces download of the whole file when length is accessed")),this._length=h,this._chunkSize=S,this.lengthKnown=!0}get length(){return this.lengthKnown||this.cacheLength(),this._length}get chunkSize(){return this.lengthKnown||this.cacheLength(),this._chunkSize}}if(globalThis.XMLHttpRequest){de||L("Cannot do synchronous binary XHRs outside webworkers in modern browsers. Use --embed-file or --preload-file in emcc");var s=new o,l={isDevice:!1,contents:s}}else var l={isDevice:!1,url:t};var u=a.createFile(e,r,l,n,i);l.contents?u.contents=l.contents:l.url&&(u.contents=null,u.url=l.url),Object.defineProperties(u,{usedBytes:{get:function(){return this.contents.length}}});var d={};for(let[_,p]of Object.entries(u.stream_ops))d[_]=(...h)=>(a.forceLoadFile(u),p(...h));function v(_,p,h,w,$){var C=_.node.contents;if($>=C.length)return 0;var S=Math.min(C.length-$,w);if(C.slice)for(var N=0;N<S;N++)p[h+N]=C[$+N];else for(var N=0;N<S;N++)p[h+N]=C.get($+N);return S}return d.read=(_,p,h,w,$)=>(a.forceLoadFile(u),v(_,p,h,w,$)),d.mmap=(_,p,h,w,$)=>{a.forceLoadFile(u);var C=Vr(p);if(!C)throw new a.ErrnoError(48);return v(_,(f(),I),C,p,h),{ptr:C,allocated:!0}},u.stream_ops=d,u}},O={currentUmask:18,calculateAt(e,r,t){if(E.isAbs(r))return r;var n;if(e===-100)n=a.cwd();else{var i=O.getStreamFromFD(e);n=i.path}if(r.length==0){if(!t)throw new a.ErrnoError(44);return n}return n+"/"+r},writeStat(e,r){(f(),y)[e>>2]=r.dev,(f(),y)[e+4>>2]=r.mode,(f(),y)[e+8>>2]=r.nlink,(f(),y)[e+12>>2]=r.uid,(f(),y)[e+16>>2]=r.gid,(f(),y)[e+20>>2]=r.rdev,(f(),D)[e+24>>3]=BigInt(r.size),(f(),m)[e+32>>2]=4096,(f(),m)[e+36>>2]=r.blocks;var t=r.atime.getTime(),n=r.mtime.getTime(),i=r.ctime.getTime();return(f(),D)[e+40>>3]=BigInt(Math.floor(t/1e3)),(f(),y)[e+48>>2]=t%1e3*1e3*1e3,(f(),D)[e+56>>3]=BigInt(Math.floor(n/1e3)),(f(),y)[e+64>>2]=n%1e3*1e3*1e3,(f(),D)[e+72>>3]=BigInt(Math.floor(i/1e3)),(f(),y)[e+80>>2]=i%1e3*1e3*1e3,(f(),D)[e+88>>3]=BigInt(r.ino),0},writeStatFs(e,r){(f(),y)[e+4>>2]=r.bsize,(f(),y)[e+60>>2]=r.bsize,(f(),D)[e+8>>3]=BigInt(r.blocks),(f(),D)[e+16>>3]=BigInt(r.bfree),(f(),D)[e+24>>3]=BigInt(r.bavail),(f(),D)[e+32>>3]=BigInt(r.files),(f(),D)[e+40>>3]=BigInt(r.ffree),(f(),y)[e+48>>2]=r.fsid,(f(),y)[e+64>>2]=r.flags,(f(),y)[e+56>>2]=r.namelen},doMsync(e,r,t,n,i){if(!a.isFile(r.node.mode))throw new a.ErrnoError(43);if(n&2)return 0;var o=(f(),V).slice(e,e+t);a.msync(r,o,i,t,n)},getStreamFromFD(e){var r=a.getStreamChecked(e);return r},varargs:void 0,getStr(e){var r=me(e);return r}};function Xr(e,r,t){if(T)return z(2,0,1,e,r,t);O.varargs=t;try{var n=O.getStreamFromFD(e);switch(r){case 0:{var i=Ae();if(i<0)return-28;for(;a.streams[i];)i++;var o;return o=a.dupStream(n,i),o.fd}case 1:case 2:return 0;case 3:return n.flags;case 4:{var i=Ae(),s=289792;return n.flags=n.flags&~s|i&s,0}case 12:{var i=ie(),l=0;return(f(),Z)[i+l>>1]=2,0}case 13:case 14:return 0}return-28}catch(u){if(typeof a>"u"||u.name!=="ErrnoError")throw u;return-u.errno}}function Kr(e,r,t){if(T)return z(3,0,1,e,r,t);O.varargs=t;try{var n=O.getStreamFromFD(e);switch(r){case 21509:return n.tty?0:-59;case 21505:{if(!n.tty)return-59;if(n.tty.ops.ioctl_tcgets){var i=n.tty.ops.ioctl_tcgets(n),o=ie();(f(),m)[o>>2]=i.c_iflag||0,(f(),m)[o+4>>2]=i.c_oflag||0,(f(),m)[o+8>>2]=i.c_cflag||0,(f(),m)[o+12>>2]=i.c_lflag||0;for(var s=0;s<32;s++)(f(),I)[o+s+17]=i.c_cc[s]||0;return 0}return 0}case 21510:case 21511:case 21512:return n.tty?0:-59;case 21506:case 21507:case 21508:{if(!n.tty)return-59;if(n.tty.ops.ioctl_tcsets){for(var o=ie(),l=(f(),m)[o>>2],u=(f(),m)[o+4>>2],d=(f(),m)[o+8>>2],v=(f(),m)[o+12>>2],_=[],s=0;s<32;s++)_.push((f(),I)[o+s+17]);return n.tty.ops.ioctl_tcsets(n.tty,r,{c_iflag:l,c_oflag:u,c_cflag:d,c_lflag:v,c_cc:_})}return 0}case 21519:{if(!n.tty)return-59;var o=ie();return(f(),m)[o>>2]=0,0}case 21520:return n.tty?-28:-59;case 21537:case 21531:{var o=ie();return a.ioctl(n,r,o)}case 21523:{if(!n.tty)return-59;if(n.tty.ops.ioctl_tiocgwinsz){var p=n.tty.ops.ioctl_tiocgwinsz(n.tty),o=ie();(f(),Z)[o>>1]=p[0],(f(),Z)[o+2>>1]=p[1]}return 0}case 21524:return n.tty?0:-59;case 21515:return n.tty?0:-59;default:return-28}}catch(h){if(typeof a>"u"||h.name!=="ErrnoError")throw h;return-h.errno}}function Qr(e,r,t,n){if(T)return z(4,0,1,e,r,t,n);O.varargs=n;try{r=O.getStr(r),r=O.calculateAt(e,r);var i=n?Ae():0;return t&64&&(i&=~O.currentUmask),a.open(r,t,i).fd}catch(o){if(typeof a>"u"||o.name!=="ErrnoError")throw o;return-o.errno}}function Zr(e){if(T)return z(5,0,1,e);try{return e=O.getStr(e),a.rmdir(e),0}catch(r){if(typeof a>"u"||r.name!=="ErrnoError")throw r;return-r.errno}}function Jr(e,r,t){if(T)return z(6,0,1,e,r,t);try{if(r=O.getStr(r),r=O.calculateAt(e,r),!t)a.unlink(r);else if(t===512)a.rmdir(r);else return-28;return 0}catch(n){if(typeof a>"u"||n.name!=="ErrnoError")throw n;return-n.errno}}var Rn=()=>L(""),j=e=>{for(var r="";;){var t=(f(),V)[e++];if(!t)return r;r+=String.fromCharCode(t)}},oe={},ee={},De={},ge=class extends Error{constructor(r){super(r),this.name="BindingError"}},b=e=>{throw new ge(e)};function Mn(e,r,t={}){var n=r.name;if(e||b(`type "${n}" must have a positive integer typeid pointer`),ee.hasOwnProperty(e)){if(t.ignoreDuplicateRegistrations)return;b(`Cannot register type '${n}' twice`)}if(ee[e]=r,delete De[e],oe.hasOwnProperty(e)){var i=oe[e];delete oe[e],i.forEach(o=>o())}}function Y(e,r,t={}){return Mn(e,r,t)}var et=(e,r,t)=>{switch(r){case 1:return t?n=>(f(),I)[n]:n=>(f(),V)[n];case 2:return t?n=>(f(),Z)[n>>1]:n=>(f(),pe)[n>>1];case 4:return t?n=>(f(),m)[n>>2]:n=>(f(),y)[n>>2];case 8:return t?n=>(f(),D)[n>>3]:n=>(f(),Ar)[n>>3];default:throw new TypeError(`invalid integer width (${r}): ${e}`)}},On=(e,r,t,n,i)=>{r=j(r);let o=n===0n,s=l=>l;if(o){let l=t*8;s=u=>BigInt.asUintN(l,u),i=s(i)}Y(e,{name:r,fromWireType:s,toWireType:(l,u)=>(typeof u=="number"&&(u=BigInt(u)),u),readValueFromPointer:et(r,t,!o),destructorFunction:null})},Wn=(e,r,t,n)=>{r=j(r),Y(e,{name:r,fromWireType:function(i){return!!i},toWireType:function(i,o){return o?t:n},readValueFromPointer:function(i){return this.fromWireType((f(),V)[i])},destructorFunction:null})},Un=e=>({count:e.count,deleteScheduled:e.deleteScheduled,preservePointerOnDelete:e.preservePointerOnDelete,ptr:e.ptr,ptrType:e.ptrType,smartPtr:e.smartPtr,smartPtrType:e.smartPtrType}),er=e=>{function r(t){return t.$$.ptrType.registeredClass.name}b(r(e)+" instance already deleted")},rr=!1,rt=e=>{},In=e=>{e.smartPtr?e.smartPtrType.rawDestructor(e.smartPtr):e.ptrType.registeredClass.rawDestructor(e.ptr)},tt=e=>{e.count.value-=1;var r=e.count.value===0;r&&In(e)},ye=e=>globalThis.FinalizationRegistry?(rr=new FinalizationRegistry(r=>{tt(r.$$)}),ye=r=>{var t=r.$$,n=!!t.smartPtr;if(n){var i={$$:t};rr.register(r,i,r)}return r},rt=r=>rr.unregister(r),ye(e)):(ye=r=>r,e),Re=[],xn=()=>{for(;Re.length;){var e=Re.pop();e.$$.deleteScheduled=!1,e.delete()}},nt,jn=()=>{let e=Me.prototype;Object.assign(e,{isAliasOf(t){if(!(this instanceof Me)||!(t instanceof Me))return!1;var n=this.$$.ptrType.registeredClass,i=this.$$.ptr;t.$$=t.$$;for(var o=t.$$.ptrType.registeredClass,s=t.$$.ptr;n.baseClass;)i=n.upcast(i),n=n.baseClass;for(;o.baseClass;)s=o.upcast(s),o=o.baseClass;return n===o&&i===s},clone(){if(this.$$.ptr||er(this),this.$$.preservePointerOnDelete)return this.$$.count.value+=1,this;var t=ye(Object.create(Object.getPrototypeOf(this),{$$:{value:Un(this.$$)}}));return t.$$.count.value+=1,t.$$.deleteScheduled=!1,t},delete(){this.$$.ptr||er(this),this.$$.deleteScheduled&&!this.$$.preservePointerOnDelete&&b("Object already scheduled for deletion"),rt(this),tt(this.$$),this.$$.preservePointerOnDelete||(this.$$.smartPtr=void 0,this.$$.ptr=void 0)},isDeleted(){return!this.$$.ptr},deleteLater(){return this.$$.ptr||er(this),this.$$.deleteScheduled&&!this.$$.preservePointerOnDelete&&b("Object already scheduled for deletion"),Re.push(this),Re.length===1&&nt&&nt(xn),this.$$.deleteScheduled=!0,this}});let r=Symbol.dispose;r&&(e[r]=e.delete)};function Me(){}var tr=(e,r)=>Object.defineProperty(r,"name",{value:e}),it={},at=(e,r,t)=>{if(e[r].overloadTable===void 0){var n=e[r];e[r]=function(...i){return e[r].overloadTable.hasOwnProperty(i.length)||b(`Function '${t}' called with an invalid number of arguments (${i.length}) - expects one of (${e[r].overloadTable})!`),e[r].overloadTable[i.length].apply(this,i)},e[r].overloadTable=[],e[r].overloadTable[n.argCount]=n}},Nn=(e,r,t)=>{c.hasOwnProperty(e)?((t===void 0||c[e].overloadTable!==void 0&&c[e].overloadTable[t]!==void 0)&&b(`Cannot register public name '${e}' twice`),at(c,e,e),c[e].overloadTable.hasOwnProperty(t)&&b(`Cannot register multiple overloads of a function with the same number of arguments (${t})!`),c[e].overloadTable[t]=r):(c[e]=r,c[e].argCount=t)},Bn=48,zn=57,Ln=e=>{e=e.replace(/[^a-zA-Z0-9_]/g,"$");var r=e.charCodeAt(0);return r>=Bn&&r<=zn?`_${e}`:e};function Hn(e,r,t,n,i,o,s,l){this.name=e,this.constructor=r,this.instancePrototype=t,this.rawDestructor=n,this.baseClass=i,this.getActualType=o,this.upcast=s,this.downcast=l,this.pureVirtualFunctions=[]}var nr=(e,r,t)=>{for(;r!==t;)r.upcast||b(`Expected null or instance of ${t.name}, got an instance of ${r.name}`),e=r.upcast(e),r=r.baseClass;return e},ir=e=>{if(e===null)return"null";var r=typeof e;return r==="object"||r==="array"||r==="function"?e.toString():""+e};function Vn(e,r){if(r===null)return this.isReference&&b(`null is not a valid ${this.name}`),0;r.$$||b(`Cannot pass "${ir(r)}" as a ${this.name}`),r.$$.ptr||b(`Cannot pass deleted object as a pointer of type ${this.name}`);var t=r.$$.ptrType.registeredClass,n=nr(r.$$.ptr,t,this.registeredClass);return n}function Yn(e,r){var t;if(r===null)return this.isReference&&b(`null is not a valid ${this.name}`),this.isSmartPointer?(t=this.rawConstructor(),e!==null&&e.push(this.rawDestructor,t),t):0;(!r||!r.$$)&&b(`Cannot pass "${ir(r)}" as a ${this.name}`),r.$$.ptr||b(`Cannot pass deleted object as a pointer of type ${this.name}`),!this.isConst&&r.$$.ptrType.isConst&&b(`Cannot convert argument of type ${r.$$.smartPtrType?r.$$.smartPtrType.name:r.$$.ptrType.name} to parameter type ${this.name}`);var n=r.$$.ptrType.registeredClass;if(t=nr(r.$$.ptr,n,this.registeredClass),this.isSmartPointer)switch(r.$$.smartPtr===void 0&&b("Passing raw pointer to smart pointer is illegal"),this.sharingPolicy){case 0:r.$$.smartPtrType===this?t=r.$$.smartPtr:b(`Cannot convert argument of type ${r.$$.smartPtrType?r.$$.smartPtrType.name:r.$$.ptrType.name} to parameter type ${this.name}`);break;case 1:t=r.$$.smartPtr;break;case 2:if(r.$$.smartPtrType===this)t=r.$$.smartPtr;else{var i=r.clone();t=this.rawShare(t,P.toHandle(()=>i.delete())),e!==null&&e.push(this.rawDestructor,t)}break;default:b("Unsupported sharing policy")}return t}function qn(e,r){if(r===null)return this.isReference&&b(`null is not a valid ${this.name}`),0;r.$$||b(`Cannot pass "${ir(r)}" as a ${this.name}`),r.$$.ptr||b(`Cannot pass deleted object as a pointer of type ${this.name}`),r.$$.ptrType.isConst&&b(`Cannot convert argument of type ${r.$$.ptrType.name} to parameter type ${this.name}`);var t=r.$$.ptrType.registeredClass,n=nr(r.$$.ptr,t,this.registeredClass);return n}function Oe(e){return this.fromWireType((f(),y)[e>>2])}var ot=(e,r,t)=>{if(r===t)return e;if(t.baseClass===void 0)return null;var n=ot(e,r,t.baseClass);return n===null?null:t.downcast(n)},Gn={},Xn=(e,r)=>{for(r===void 0&&b("ptr should not be undefined");e.baseClass;)r=e.upcast(r),e=e.baseClass;return r},Kn=(e,r)=>(r=Xn(e,r),Gn[r]),Qn=class extends Error{constructor(r){super(r),this.name="InternalError"}},We=e=>{throw new Qn(e)},Ue=(e,r)=>{(!r.ptrType||!r.ptr)&&We("makeClassHandle requires ptr and ptrType");var t=!!r.smartPtrType,n=!!r.smartPtr;return t!==n&&We("Both smartPtrType and smartPtr must be specified"),r.count={value:1},ye(Object.create(e,{$$:{value:r,writable:!0}}))};function Zn(e){var r=this.getPointee(e);if(!r)return this.destructor(e),null;var t=Kn(this.registeredClass,r);if(t!==void 0){if(t.$$.count.value===0)return t.$$.ptr=r,t.$$.smartPtr=e,t.clone();var n=t.clone();return this.destructor(e),n}function i(){return this.isSmartPointer?Ue(this.registeredClass.instancePrototype,{ptrType:this.pointeeType,ptr:r,smartPtrType:this,smartPtr:e}):Ue(this.registeredClass.instancePrototype,{ptrType:this,ptr:e})}var o=this.registeredClass.getActualType(r),s=it[o];if(!s)return i.call(this);var l;this.isConst?l=s.constPointerType:l=s.pointerType;var u=ot(r,this.registeredClass,l.registeredClass);return u===null?i.call(this):this.isSmartPointer?Ue(l.registeredClass.instancePrototype,{ptrType:l,ptr:u,smartPtrType:this,smartPtr:e}):Ue(l.registeredClass.instancePrototype,{ptrType:l,ptr:u})}var Jn=()=>{Object.assign(Ie.prototype,{getPointee(e){return this.rawGetPointee&&(e=this.rawGetPointee(e)),e},destructor(e){this.rawDestructor?.(e)},readValueFromPointer:Oe,fromWireType:Zn})};function Ie(e,r,t,n,i,o,s,l,u,d,v){this.name=e,this.registeredClass=r,this.isReference=t,this.isConst=n,this.isSmartPointer=i,this.pointeeType=o,this.sharingPolicy=s,this.rawGetPointee=l,this.rawConstructor=u,this.rawShare=d,this.rawDestructor=v,!i&&r.baseClass===void 0?n?(this.toWireType=Vn,this.destructorFunction=null):(this.toWireType=qn,this.destructorFunction=null):this.toWireType=Yn}var ei=(e,r,t)=>{c.hasOwnProperty(e)||We("Replacing nonexistent public symbol"),c[e].overloadTable!==void 0&&t!==void 0?c[e].overloadTable[t]=r:(c[e]=r,c[e].argCount=t)},se=(e,r,t=!1)=>{e=j(e);function n(){var o=M(r);return o}var i=n();return typeof i!="function"&&b(`unknown function pointer with signature ${e}: ${r}`),i};class ri extends Error{}var st=e=>{var r=St(e),t=j(r);return G(r),t},ar=(e,r)=>{var t=[],n={};function i(o){if(!n[o]&&!ee[o]){if(De[o]){De[o].forEach(i);return}t.push(o),n[o]=!0}}throw r.forEach(i),new ri(`${e}: `+t.map(st).join([", "]))},le=(e,r,t)=>{e.forEach(l=>De[l]=r);function n(l){var u=t(l);u.length!==e.length&&We("Mismatched type converter count");for(var d=0;d<e.length;++d)Y(e[d],u[d])}var i=new Array(r.length),o=[],s=0;for(let[l,u]of r.entries())ee.hasOwnProperty(u)?i[l]=ee[u]:(o.push(u),oe.hasOwnProperty(u)||(oe[u]=[]),oe[u].push(()=>{i[l]=ee[u],++s,s===o.length&&n(i)}));o.length===0&&n(i)},ti=(e,r,t,n,i,o,s,l,u,d,v,_,p)=>{v=j(v),o=se(i,o),l&&=se(s,l),d&&=se(u,d),p=se(_,p);var h=Ln(v);Nn(h,function(){ar(`Cannot construct ${v} due to unbound types`,[n])}),le([e,r,t],n?[n]:[],w=>{w=w[0];var $,C;n?($=w.registeredClass,C=$.instancePrototype):C=Me.prototype;var S=tr(v,function(..._r){if(Object.getPrototypeOf(this)!==N)throw new ge(`Use 'new' to construct ${v}`);if(x.constructor_body===void 0)throw new ge(`${v} has no accessible constructor`);var Vt=x.constructor_body[_r.length];if(Vt===void 0)throw new ge(`Tried to invoke ctor of ${v} with invalid number of parameters (${_r.length}) - expected (${Object.keys(x.constructor_body).toString()}) parameters instead!`);return Vt.apply(this,_r)}),N=Object.create(C,{constructor:{value:S}});S.prototype=N;var x=new Hn(v,S,N,p,$,o,l,d);x.baseClass&&(x.baseClass.__derivedClasses??=[],x.baseClass.__derivedClasses.push(x));var H=new Ie(v,x,!0,!1,!1),X=new Ie(v+"*",x,!1,!1,!1),F=new Ie(v+" const*",x,!1,!0,!1);return it[e]={pointerType:X,constPointerType:F},ei(h,S),[H,X,F]})},lt=(e,r)=>{for(var t=[],n=0;n<e;n++)t.push((f(),y)[r+n*4>>2]);return t},ut=e=>{for(;e.length;){var r=e.pop(),t=e.pop();t(r)}};function ft(e){for(var r=1;r<e.length;++r)if(e[r]!==null&&e[r].destructorFunction===void 0)return!0;return!1}function ni(e,r,t,n){var i=ft(e),o=e.length-2,s=[],l=["fn"];r&&l.push("thisWired");for(var u=0;u<o;++u)s.push(`arg${u}`),l.push(`arg${u}Wired`);s=s.join(","),l=l.join(",");var d=`return function (${s}) {
 `;i&&(d+=`var destructors = [];
@@ -1343,7 +1369,8 @@ const paths={
  palette:'M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h6a3 3 0 0 0 3-3 6 6 0 0 0-9-6Z',
  spark:'M12 3 14.2 9.8 21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z',
  layers:'M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5M3 18l9 5 9-5',
- crop:'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2'
+ crop:'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2',
+ sidebar:'M3 4h18v16H3zM9 4v16'
 }
 const icon=k=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'
 all('[data-i]').forEach(b=>b.innerHTML=icon(b.dataset.i))
@@ -1353,7 +1380,7 @@ function btn(label,fn,parent,cls=''){
 function read(k){try{return JSON.parse(localStorage.getItem('ys1'+k))||[]}catch{return []}}
 function write(k,v){try{localStorage.setItem('ys1'+k,JSON.stringify(v));return true}catch{toast('此瀏覽器無法永久儲存，僅本次有效。');return false}}
 let mine=read('mine'),stars=read('stars'),cat='全部',state={p:blank(),name:'原色'},historyList=[],savedURL
-let worker,ready=false,busy=false,seq=0,pending=false,drawing=false,ws='looks',localIndex=-1,maskIndex=-1,maskShow=-1,clipWarn=false,gridMode=0,histogram,colors=[],mask=false
+let worker,ready=false,busy=false,seq=0,pending=false,drawing=false,ws='light',mobView='looks',localIndex=-1,maskIndex=-1,maskShow=-1,clipWarn=false,gridMode=0,histogram,colors=[],mask=false
 let dims,baseName,zoom=1,dx=0,dy=0,split=false,pos=.5,press=false,toastTimer,demo,loadTimer,frameBox={left:0,top:0,w:1,h:1}
 function normalizeP(raw){
  let b=blank(),r=copy(raw||{})
@@ -1397,7 +1424,7 @@ function apply(item,resetAll=false){
 function sync(){
  $('undo').disabled=!historyList.length;$('current').textContent=state.name;$('mix').value=P().mix;$('amount').textContent=P().mix+'%'
  all('.look').forEach(b=>b.classList.toggle('active',b.title===state.name))
- if(ws!=='looks')panel()
+ if(ready)panel()
  place()
  draw()
 }
@@ -1423,7 +1450,7 @@ function paint(c,data,w,h){
  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
  c.getContext('2d').putImageData(new ImageData(data,w,h),0,0)
 }
-function unlock(){document.querySelector('aside').inert=false;document.querySelector('main').inert=false;document.querySelector('header').inert=false}
+function unlock(){all('aside').forEach(a=>a.inert=false);document.querySelector('main').inert=false;document.querySelector('header').inert=false}
 function fail(msg){
  unlock()
  busy=false;clearTimeout(loadTimer);drawing=false;decoder?.terminate();decoder=null;job=null
@@ -1495,7 +1522,7 @@ async function load(file){
  closeModal();busy=true;toast('讀取照片…',true)
  try{
   let raw=await validate(file)
-  worker?.terminate();ready=false;document.querySelector('aside').inert=true;worker=new Worker(workerURL);worker.onmessage=onResult
+  worker?.terminate();ready=false;all('aside').forEach(a=>a.inert=true);worker=new Worker(workerURL);worker.onmessage=onResult
   worker.onerror=e=>{ready=false;fail(e.message||'背景處理已停止，請重新選取照片或換用桌機。')}
   loadTimer=setTimeout(()=>{worker.terminate();fail('解碼逾時。')},90000)
   $('palette')?.replaceChildren();$('original').width=$('edited').width=1
@@ -1531,13 +1558,14 @@ const observer=new IntersectionObserver(entries=>entries.forEach(({target:t,isIn
  observer.unobserve(t)
 }),{root:$('grid'),rootMargin:'130px'})
 function category(s){cat=s;$('search').value='';grid()}
-for(let s of ['全部',...series])btn(s,()=>category(s),$('cats'))
+for(let s of ['全部',...series]){let o=document.createElement('option');o.value=s;o.textContent=s==='全部'?'全部分類（120 款）':s;$('catSelect').append(o)}
+$('catSelect').onchange=e=>category(e.target.value)
 $('stars').onclick=()=>category(cat==='收藏'?'全部':'收藏')
 $('mine').onclick=()=>category(cat==='我的'?'全部':'我的')
 $('search').oninput=()=>{cat='全部';grid()}
 function grid(){
  observer.disconnect()
- all('#cats button').forEach(b=>b.classList.toggle('active',b.textContent===cat))
+ $('catSelect').value=(cat==='收藏'||cat==='我的')?'全部':cat
  $('stars').classList.toggle('active',cat==='收藏');$('mine').classList.toggle('active',cat==='我的')
  let g=$('grid');g.replaceChildren();g.scrollTop=g.scrollLeft=0
  let items=[...library,...mine],q=$('search').value.trim().toLowerCase()
@@ -1674,20 +1702,20 @@ function drawOverlay(){
   ctx.fillRect(fx,gy+gh,fw,Math.max(0,fy+fh-(gy+gh)))
   ctx.fillRect(fx,gy,Math.max(0,gx-fx),gh)
   ctx.fillRect(gx+gw,gy,Math.max(0,fx+fw-(gx+gw)),gh)
-  ctx.strokeStyle='#f4ad61';ctx.lineWidth=2;ctx.strokeRect(gx,gy,gw,gh)
-  ctx.fillStyle='#fff';ctx.strokeStyle='#131519';ctx.lineWidth=2
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.strokeRect(gx,gy,gw,gh)
+  ctx.fillStyle='#fff';ctx.strokeStyle='#141414';ctx.lineWidth=1.5
   for(let [px,py] of [[gx,gy],[gx+gw,gy],[gx,gy+gh],[gx+gw,gy+gh],[gx+gw/2,gy],[gx+gw/2,gy+gh],[gx,gy+gh/2],[gx+gw,gy+gh/2]]){
-   ctx.beginPath();ctx.arc(px,py,6,0,7);ctx.fill();ctx.stroke()
+   ctx.beginPath();ctx.arc(px,py,5,0,7);ctx.fill();ctx.stroke()
   }
   ctx.restore()
  }
  if(inMask&&maskIndex>=0&&P().masks[maskIndex]){
   let m=P().masks[maskIndex]
-  ctx.save();ctx.strokeStyle='#f4ad61';ctx.lineWidth=2
+  ctx.save();ctx.strokeStyle='#649cf0';ctx.lineWidth=1.8
   const dot=(x,y,lbl)=>{
-   ctx.beginPath();ctx.fillStyle='#f4ad61';ctx.arc(x,y,7,0,7);ctx.fill()
-   ctx.strokeStyle='#131519';ctx.lineWidth=2;ctx.stroke()
-   if(lbl){ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(lbl,x+10,y+4)}
+   ctx.beginPath();ctx.fillStyle='#649cf0';ctx.arc(x,y,6,0,7);ctx.fill()
+   ctx.strokeStyle='#141414';ctx.lineWidth=1.5;ctx.stroke()
+   if(lbl){ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(lbl,x+9,y+4)}
   }
   if(m.type==='linear'){
    let x1=fx+m.x1*fw,y1=fy+m.y1*fh,x2=fx+m.x2*fw,y2=fy+m.y2*fh
@@ -1831,21 +1859,46 @@ function swatches(){
   b.title='調整 '+hex(c)
  })
 }
-const wsTitles={looks:'濾鏡庫',light:'光影與曲線',color:'色彩與分級',detail:'細節與質感',mask:'局部遮色片',crop:'裁切與校正'}
 const accOpen={'直方圖':true,'基本光線':true,'色調曲線':false,'白平衡與彩度':true,'主色色卡':true,'HSL 八色混合':false,'色彩分級（三色輪）':false,'質感與銳利':true,'暗角（Vignette）':true,'底片顆粒（Film Grain）':true,'裁切比例與校正':true,'旋轉、翻轉與格線':true}
+const isMobile=()=>matchMedia('(max-width:900px)').matches
+function applyMobPane(){
+ if(isMobile()){
+  $('leftPanel').classList.toggle('mob-hide',mobView!=='looks')
+  $('rightPanel').classList.toggle('mob-hide',mobView==='looks')
+ }else{
+  $('leftPanel').classList.remove('mob-hide')
+  $('rightPanel').classList.remove('mob-hide')
+ }
+}
 function setWorkspace(next){
- ws=next
- $('wsTitle').textContent=wsTitles[ws]||'Photo Lab'
- all('.rail-btn').forEach(b=>b.classList.toggle('active',b.dataset.ws===ws))
- $('browse').hidden=ws!=='looks'
- $('controls').hidden=ws==='looks'
- if(ws!=='mask'){maskShow=-1}
- if(ws!=='looks')panel()
+ if(next==='looks'){
+  mobView='looks'
+  if(!isMobile())$('leftPanel').classList.remove('collapsed')
+ }else{
+  ws=next;mobView=next
+  if(ws!=='mask')maskShow=-1
+ }
+ all('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.ws===ws))
+ all('.mob-btn').forEach(b=>b.classList.toggle('active',b.dataset.m===(isMobile()?mobView:ws)))
+ applyMobPane()
+ if(ready)panel()
  place()
  draw()
 }
-function toggle(v){setWorkspace(v?'color':'looks')}
-all('.rail-btn').forEach(b=>b.onclick=()=>setWorkspace(b.dataset.ws))
+function toggle(v){
+ if(v)setWorkspace('color')
+ else if(isMobile())setWorkspace('looks')
+ else{
+  $('leftPanel').classList.remove('collapsed')
+  applyMobPane()
+  if(ready)panel()
+ }
+}
+$('toggleLeft').onclick=()=>{$('leftPanel').classList.toggle('collapsed');place()}
+all('.tab-btn').forEach(b=>b.onclick=()=>setWorkspace(b.dataset.ws))
+all('.mob-btn').forEach(b=>b.onclick=()=>setWorkspace(b.dataset.m))
+addEventListener('resize',applyMobPane)
+applyMobPane()
 let root=$('controls'),curBox=root,color=1,wheel=0
 function accSection(title,defaultOpen=true){
  let open=title in accOpen?accOpen[title]:defaultOpen
@@ -1855,13 +1908,18 @@ function accSection(title,defaultOpen=true){
  let b=document.createElement('div');b.className='acc-body';d.append(b)
  root.append(d);curBox=b;return b
 }
-function slider(name,obj,key,min=-100,max=100,on=()=>{}){
+function slider(name,obj,key,min=-100,max=100,on=()=>{},step=1,defVal=0){
  let label=document.createElement('label');label.className='slider';curBox.append(label)
- label.innerHTML='<span>'+name+'</span><input aria-label="'+name+'" type="range" min="'+min+'" max="'+max+'"><output></output>'
+ label.innerHTML='<span title="雙擊重設">'+name+'</span><input aria-label="'+name+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"><output></output>'
  let input=label.children[1],out=label.lastChild
- let fmt=v=>key==='ev'?(v/100).toFixed(2):v
+ let fmt=v=>{
+  if(key==='ev')return (v/100).toFixed(2)
+  if(key==='angle'){let n=Number(v);return (n>0?'+':'')+n.toFixed(1)+'°'}
+  return v
+ }
  input.value=obj[key];out.textContent=fmt(obj[key])
  track(input,v=>{obj[key]=v;out.textContent=fmt(v);on()})
+ label.firstChild.ondblclick=()=>{remember();obj[key]=defVal;input.value=defVal;out.textContent=fmt(defVal);on();draw()}
  return ()=>{input.value=obj[key];out.textContent=fmt(obj[key])}
 }
 function row(){let div=document.createElement('div');div.className='row scroll';curBox.append(div);return div}
@@ -1872,7 +1930,7 @@ function graph(id,w,h){
 function plotHist(){
  if(!$('hist')||!histogram)return
  let ctx=$('hist').getContext('2d'),max=Math.max(...histogram)||1
- ctx.clearRect(0,0,512,120);ctx.fillStyle='#e8a14c'
+ ctx.clearRect(0,0,512,120);ctx.fillStyle='#8fa3bf'
  histogram.forEach((v,i)=>ctx.fillRect(i*2,120,2,-116*Math.sqrt(v/max)))
 }
 function point(e,c){let r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
@@ -1887,7 +1945,7 @@ function curveUI(p){
   for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(i*150,0);ctx.lineTo(i*150,300);ctx.moveTo(0,75*i);ctx.lineTo(600,i*75);ctx.stroke()}
   ctx.beginPath();ctx.strokeStyle='rgba(255,255,255,0.22)';ctx.moveTo(0,300);ctx.lineTo(600,0);ctx.stroke()
   let ys=p.curve.map((d,i)=>i/4+d/255)
-  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#f4b86b';ctx.lineWidth=4
+  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#d8dce3';ctx.lineWidth=4
   for(let x=0;x<=600;x++)ctx.lineTo(x,(1-spline(ys,x/600))*300)
   ctx.stroke()
   ys.forEach((y,i)=>{ctx.beginPath();ctx.arc(i*150,300-y*300,10,0,7);ctx.fill()})
@@ -1953,8 +2011,16 @@ function cropUI(p){
  ;[['free','自由'],['orig','原圖'],['1:1','1:1'],['4:5','4:5'],['3:2','3:2'],['16:9','16:9'],['9:16','9:16']].forEach(([val,lbl])=>{
   btn(lbl,()=>{remember();c.ratio=val;applyCropRatio(c,val);place();panel()},rRow,c.ratio===val?'active':'')
  })
- slider('水平校正 °',c,'angle',-45,45,()=>place())
- hint('直接在畫布上拖動裁切框四角、邊緣或框內移動；水平校正會自動微幅縮放避開黑邊。')
+ let refreshAngle=slider('水平校正',c,'angle',-45,45,()=>place(),0.1,0)
+ let nRow=document.createElement('div');nRow.className='nudge-row';curBox.append(nRow)
+ ;[[-0.5,'-0.5°'],[-0.1,'-0.1°'],[0,'0.0°'],[0.1,'+0.1°'],[0.5,'+0.5°']].forEach(([d,lbl])=>{
+  btn(lbl,()=>{
+   remember()
+   c.angle=d===0?0:clamp(Math.round(((c.angle||0)+d)*10)/10,-45,45)
+   refreshAngle();place();draw()
+  },nRow)
+ })
+ hint('直接在畫布上拖動裁切框四角、邊緣或框內移動；雙擊任一參數名稱可重設數值。水平校正會自動微幅縮放避開黑邊。')
  accSection('旋轉、翻轉與格線',true)
  let gRow=document.createElement('div');gRow.className='chip-row';curBox.append(gRow)
  btn('↺ 左轉 90°',()=>{remember();c.rot=((c.rot||0)+270)%360;place()},gRow)
@@ -2003,7 +2069,7 @@ function maskUI(p){
  slider('色溫',m,'temp')
  slider('色偏',m,'tint')
  slider('飽和度',m,'sat')
- hint('在畫布上拖動橘色圓點調整範圍；按住「顯示紅罩」檢視實際影響區。')
+ hint('在畫布上拖動藍色圓點調整範圍；按住「顯示紅罩」檢視實際影響區。')
 }
 function panel(){
  let prevScroll=root.scrollTop
@@ -2031,9 +2097,9 @@ function panel(){
   accSection('質感與銳利',true)
   slider('清晰度',p,'clarity');slider('銳化',p,'sharpen',0,100)
   accSection('暗角（Vignette）',true)
-  slider('暗角強度',p,'vignette');slider('暗角範圍',p,'vigMid',0,100);slider('暗角羽化',p,'vigFeather',0,100)
+  slider('暗角強度',p,'vignette');slider('暗角範圍',p,'vigMid',0,100,()=>{},1,50);slider('暗角羽化',p,'vigFeather',0,100,()=>{},1,60)
   accSection('底片顆粒（Film Grain）',true)
-  slider('顆粒強度',p,'grain',0,60);slider('顆粒粗細',p,'grainSize',0,100);slider('粗糙度',p,'grainRough',0,100)
+  slider('顆粒強度',p,'grain',0,60);slider('顆粒粗細',p,'grainSize',0,100,()=>{},1,35);slider('粗糙度',p,'grainRough',0,100,()=>{},1,50)
  }else if(ws==='mask'){
   maskUI(p)
  }else if(ws==='crop'){
