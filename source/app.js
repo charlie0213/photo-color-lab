@@ -287,7 +287,7 @@ function graph(id,w,h){
 function plotHist(){
  if(!$('hist')||!histogram)return
  let ctx=$('hist').getContext('2d'),max=Math.max(...histogram)||1
- ctx.clearRect(0,0,512,120);ctx.fillStyle='#596c68'
+ ctx.clearRect(0,0,512,120);ctx.fillStyle='#e89b48'
  histogram.forEach((v,i)=>ctx.fillRect(i*2,120,2,-116*Math.sqrt(v/max)))
 }
 function point(e,c){let r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
@@ -298,11 +298,11 @@ function touch(c,fn){
 function curveUI(p){
  let c=graph('curve',600,300),ctx=c.getContext('2d'),node=0
  function plot(){
-  ctx.clearRect(0,0,600,300);ctx.strokeStyle='#d9d9d5';ctx.lineWidth=2
+  ctx.clearRect(0,0,600,300);ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=2
   for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(i*150,0);ctx.lineTo(i*150,300);ctx.moveTo(0,75*i);ctx.lineTo(600,i*75);ctx.stroke()}
-  ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(600,0);ctx.stroke()
+  ctx.beginPath();ctx.strokeStyle='rgba(255,255,255,0.22)';ctx.moveTo(0,300);ctx.lineTo(600,0);ctx.stroke()
   let ys=p.curve.map((d,i)=>i/4+d/255)
-  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#c34928';ctx.lineWidth=4
+  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#f4ad61';ctx.lineWidth=4
   for(let x=0;x<=600;x++)ctx.lineTo(x,(1-spline(ys,x/600))*300)
   ctx.stroke()
   ys.forEach((y,i)=>{ctx.beginPath();ctx.arc(i*150,300-y*300,10,0,7);ctx.fill()})
@@ -402,7 +402,7 @@ function finish({blob,x,y}){
  $('toast').hidden=true
  if(savedURL)URL.revokeObjectURL(savedURL)
  savedURL=URL.createObjectURL(blob)
- let name=baseName+'-映色.'+(blob.type==='image/png'?'png':'jpg')
+ let name=baseName+'-PhotoLab.'+(blob.type==='image/png'?'png':'jpg')
  dialog('<h2>照片已備妥</h2><p>'+x+' × '+y+'  ·  '+(blob.size/1048576).toFixed(2)+' MiB</p><a id="download" class="primary">下載照片</a><button id="share" class="outline" hidden>分享或儲存影像</button><p>可繼續編輯原圖。關閉此視窗不會自動儲存。</p>')
  $('download').href=savedURL;$('download').download=name
  let data={files:[new File([blob],name,{type:blob.type})]}
@@ -509,8 +509,8 @@ function makeZip(entries){
 // Batch photo processing queue (uses dedicated temporary Worker so current canvas stays untouched).
 let batchQueue=[],batchRunning=false,batchCancel=false,batchWorker=null,batchZipURL=null
 function uniqueName(used,base,ext){
- let n=base+'-映色.'+ext,k=2
- while(used.has(n)){n=base+'-映色('+k+').'+ext;k++}
+ let n=base+'-PhotoLab.'+ext,k=2
+ while(used.has(n)){n=base+'-PhotoLab('+k+').'+ext;k++}
  used.add(n);return n
 }
 function renderBatchList(){
@@ -678,7 +678,7 @@ async function runBatch(){
   if(batchZipURL)URL.revokeObjectURL(batchZipURL)
   let zipBlob=makeZip(entries);batchZipURL=URL.createObjectURL(zipBlob)
   let ts=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')
-  let zipName='映色批量-'+ts+'.zip'
+  let zipName='PhotoLab-Batch-'+ts+'.zip'
   $('bDone').hidden=false
   $('bDone').innerHTML='<div class="batch-actions"><a id="bDl" class="primary">下載 ZIP（'+entries.length+' 張 · '+(zipBlob.size/1048576).toFixed(2)+' MiB）</a><button id="bShare" class="outline" hidden>分享</button></div>'
   $('bDl').href=batchZipURL;$('bDl').download=zipName
