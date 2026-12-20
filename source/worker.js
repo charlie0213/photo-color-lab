@@ -65,13 +65,28 @@ async function loadFile({file,max,raw,decoded,...d}){
   let make=(meta.camera_make||'').trim(),model=(meta.camera_model||'').trim()
   let cam=model?(make&&!model.toLowerCase().startsWith(make.toLowerCase())?make+' '+model:model):(make||'RAW')
   info=cam+' · RGB 16 bit'
+  let lObj=meta.lens||{},lmk=lObj.makernotes||{}
+  let lensName=(lObj.Lens||lmk.Lens||'').trim()
+  let lMake=(lObj.LensMake||'').trim()
+  if(lensName&&lMake&&!lensName.toLowerCase().startsWith(lMake.toLowerCase()))lensName=lMake+' '+lensName
+  if(!lensName&&(lObj.MinFocal||lmk.MinFocal)){
+   let f1=Math.round(lObj.MinFocal||lmk.MinFocal),f2=Math.round(lObj.MaxFocal||lmk.MaxFocal||f1)
+   let ap=lObj.MaxAp4MinFocal||lmk.MaxAp||0
+   lensName=(lMake?lMake+' ':'')+(f1===f2?f1+'mm':f1+'-'+f2+'mm')+(ap?' f/'+(Math.round(ap*10)/10):'')
+  }
   exifData={
    camera:cam,
-   lens:(meta.lens?.Lens||meta.lens?.makernotes?.Lens||'').trim(),
+   make,
+   model,
+   lens:lensName,
    focal:meta.focal_len?Math.round(meta.focal_len*10)/10:0,
+   focal35:Math.round(lObj.FocalLengthIn35mmFormat||lmk.FocalLengthIn35mmFormat||0),
    aperture:meta.aperture?Math.round(meta.aperture*10)/10:0,
    shutter:meta.shutter||0,
-   iso:meta.iso_speed?Math.round(meta.iso_speed):0
+   iso:meta.iso_speed?Math.round(meta.iso_speed):0,
+   software:(meta.software||'').trim(),
+   desc:(meta.desc||'').trim(),
+   date:meta.timestamp>0?new Date(meta.timestamp*1000).toISOString().slice(0,16).replace('T',' '):''
   }
   r.delete()
   postMessage({full,W,H,info,exif:exifData},[full.buffer]);return

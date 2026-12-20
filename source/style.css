@@ -36,7 +36,8 @@ header{height:40px;flex:none;display:flex;align-items:center;gap:10px;padding:0 
 #filename{color:#dcdcdc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
 .dot{color:var(--muted)}
 #size{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.exif-txt{color:#b6c6dc;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;padding-left:6px;border-left:1px solid var(--line)}
+.exif-txt{color:#b6c6dc;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;padding-left:6px;border-left:1px solid var(--line);cursor:pointer}
+.exif-txt:hover{color:#dce9fa}
 .hdr-tools{display:flex;align-items:center;gap:4px;flex:none}
 .hdr-btn{height:27px;padding:0 10px;border:1px solid var(--line);background:#2d2d2d;color:#dcdcdc;font-size:12px}
 .hdr-btn:hover:enabled{background:#383838;border-color:#4a4a4a}
@@ -86,6 +87,27 @@ main{display:flex;flex:1;min-height:0;min-width:0}
 #divider{position:absolute;top:0;height:100%;background:#fff;width:1px;cursor:ew-resize;box-shadow:0 0 4px rgba(0,0,0,.9);z-index:3}
 #divider span,.tag{position:absolute;top:50%;background:#222;color:#fff;border:1px solid #555;padding:3px 7px;border-radius:3px;white-space:nowrap;transform:translate(-50%,-50%);font-size:11px;font-weight:600}
 .tag{top:8px;left:8px;transform:none;z-index:3}
+
+/* Filmstrip & EXIF Panel */
+#filmstrip{flex:none;background:var(--chrome);border-top:1px solid var(--border);display:flex;flex-direction:column}
+.fs-head{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid #1e1e1e;font-size:11.5px;color:var(--sub);overflow-x:auto;scrollbar-width:none}
+.fs-btn{min-height:22px;padding:0 7px;font-size:11px;border:1px solid #3c3c3c;background:var(--well);color:#d4d4d4;border-radius:3px}
+.fs-btn:hover:enabled{background:#343434;color:#fff}
+.fs-btn.primary-sm{background:var(--blue);border-color:#3c76cf;color:#fff;font-weight:600}
+.fs-btn.primary-sm:hover:enabled{background:var(--blue-hi)}
+#fsList{display:flex;align-items:center;gap:6px;padding:6px 8px;overflow-x:auto;overflow-y:hidden;height:76px;background:#1d1d1d}
+#fsList::-webkit-scrollbar{height:5px}#fsList::-webkit-scrollbar-thumb{background:#424242;border-radius:3px}
+.fs-item{position:relative;flex:0 0 82px;height:62px;border:1px solid #383838;border-radius:2px;background:#141414;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;padding:0}
+.fs-item:hover{border-color:#5a5a5a}
+.fs-item.active{border:2px solid var(--blue)}
+.fs-item img{width:100%;height:46px;object-fit:cover;display:block;background:#111}
+.fs-item .fs-ph{width:100%;height:46px;display:grid;place-items:center;font-size:10px;color:var(--muted);background:#181818;font-weight:600}
+.fs-item .fs-nm{font-size:10px;color:#bbb;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;text-align:left;background:#1a1a1a;line-height:14px}
+.fs-item .fs-dot{position:absolute;top:3px;left:3px;width:6px;height:6px;border-radius:50%;background:var(--blue-hi)}
+.fs-item .fs-rm{position:absolute;top:2px;right:2px;width:16px;height:16px;min-height:16px;padding:0;font-size:11px;background:rgba(16,16,16,.84);color:#ccc;border-radius:2px;display:none}
+.fs-item:hover .fs-rm{display:inline-flex}
+.exif-grid{display:grid;grid-template-columns:82px 1fr;gap:4px 8px;font-size:11.5px;padding:4px 0}
+.exif-k{color:var(--muted)}.exif-v{color:#dcdcdc;word-break:break-word;font-variant-numeric:tabular-nums}
 
 /* Native Bottom Stage Status Bar */
 .stage-bar{height:34px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--chrome);border-top:1px solid var(--border)}
@@ -187,6 +209,7 @@ dialog select,dialog input{font-size:13.5px;margin:5px 0}dialog select option{ba
  #devTabs,.panel-head{display:none}
  #grid{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:6px 8px}
  .card{flex:0 0 86px}
+ #fsList{height:62px}.fs-item{flex:0 0 68px;height:52px}.fs-item img,.fs-item .fs-ph{height:36px}
  #mobDock{display:flex;height:44px;flex:none;background:var(--chrome);border-top:1px solid var(--border)}
  .mob-btn{flex:1;min-height:44px;border-radius:0;font-size:12px;color:var(--sub);border-top:2px solid transparent}
  .mob-btn.active{color:#fff;background:var(--panel);border-top-color:var(--blue);font-weight:600}

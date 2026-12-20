@@ -13,7 +13,7 @@
   <span id="filename"></span>
   <span class="dot">·</span>
   <span id="size"></span>
-  <span id="exifBar" class="exif-txt" hidden></span>
+  <span id="exifBar" class="exif-txt" title="點擊檢視完整拍攝資訊 EXIF" hidden></span>
  </div>
  <span class="spacer"></span>
  <div class="hdr-tools">
@@ -59,6 +59,18 @@
    <div id="divider" hidden><span>‹ ›</span></div>
    <div class="tag" id="tag" hidden>原圖</div>
   </div>
+  <div id="filmstrip" hidden>
+   <div class="fs-head">
+    <span id="fsCount">0 張照片</span>
+    <button id="fsAdd" class="fs-btn">＋ 加入照片</button>
+    <button id="fsCopy" class="fs-btn" title="複製目前照片的色彩參數">複製參數</button>
+    <button id="fsPaste" class="fs-btn" title="貼上色彩參數到目前照片" disabled>貼上</button>
+    <button id="fsSyncAll" class="fs-btn" title="將目前照片的色彩參數套用到全部照片（保留各自裁切與遮罩）">同步色彩到全部</button>
+    <span class="spacer"></span>
+    <button id="fsExportAll" class="fs-btn primary-sm">批量匯出全部</button>
+   </div>
+   <div id="fsList"></div>
+  </div>
   <div class="stage-bar">
    <div class="seg-group">
     <button id="minus" aria-label="縮小"><b data-i="minus"></b></button>
@@ -97,9 +109,9 @@
  <button class="mob-btn" data-m="crop">裁切</button>
 </nav>
 
-<input hidden type=file id="file" accept=".jpg,.jpeg,.png,.webp,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.insp,image/jpeg,image/png">
+<input hidden type=file id="file" multiple accept=".jpg,.jpeg,.png,.webp,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.insp,image/jpeg,image/png">
 <input hidden type=file id="rawfile" accept=".nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,application/octet-stream">
-<input hidden type=file id="photo" accept="image/jpeg,image/png">
+<input hidden type=file id="photo" multiple accept="image/jpeg,image/png">
 <input hidden type=file id="batchFiles" multiple accept=".jpg,.jpeg,.png,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.insp,image/jpeg,image/png">
 <dialog id="modal"><form method="dialog"><button aria-label="關閉" class="close">×</button></form><div id="content"></div></dialog>
 <div id="toast" hidden role="status"></div>
