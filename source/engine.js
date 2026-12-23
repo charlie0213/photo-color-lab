@@ -1,4 +1,5 @@
-// Shared sRGB renderer. Input is interleaved 16-bit RGB or 8-bit RGBA.
+// Shared renderer. Input is interleaved 16-bit, 8-bit or 0..1 float samples; extra.ch gives the channel count.
+// extra.float returns unrounded 0..255 values so export rounds only once, at its own bit depth.
 const clamp=(x,m=0,M=1)=>Math.max(m,Math.min(M,x))
 function hue(r,g,b,max,d){
  return !d?0:((max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360
@@ -42,10 +43,10 @@ function maskWeight(m,nx,ny){
  return m.invert?1-a:a
 }
 function render(src,p,width,offset=0,mask=false,extra=null){
- const raw=src instanceof Uint16Array,step=raw?3:4,f=raw?1/65535:1/255
+ const raw=src instanceof Uint16Array,unit=src instanceof Float32Array,step=extra?.ch||(raw?3:4),f=unit?1:raw?1/65535:1/255
  const totalPx=src.length/step,rows=Math.max(1,Math.round(totalPx/width))
- const out=new Uint8ClampedArray(totalPx*4),mix=(p.mix??100)/100
- const row0=extra?.row0??Math.floor(offset/width),totalH=extra?.totalH??rows
+ const out=extra?.float?new Float32Array(totalPx*4):new Uint8ClampedArray(totalPx*4),mix=(p.mix??100)/100
+ const row0=extra?.row0??Math.floor(offset/width),totalH=extra?.totalH??rows,col0=extra?.col0||0,totalW=extra?.totalW||width
  const clipWarn=!!extra?.clipWarn,maskShow=extra?.maskShow??-1
  const lut=new Float32Array(4097),bands=new Float32Array(361*3),edges=[0,30,60,120,182,220,270,322,360]
  const dehaze=p.dehaze||0
@@ -139,8 +140,8 @@ function render(src,p,width,offset=0,mask=false,extra=null){
      b+=amt*(clamp(l.target[2]+offset0)-b)
     }
   }
-  let col=px%width,gy=row0+(px/width|0)
-  let nx=(col+.5)/width,ny=(gy+.5)/totalH
+  let col=col0+px%width,gy=row0+(px/width|0)
+  let nx=(col+.5)/totalW,ny=(gy+.5)/totalH
   // Shape Masks (Linear / Radial / Rect) with independent local adjustments
   let showAlpha=0
   if(hasMasks){
@@ -193,7 +194,7 @@ function render(src,p,width,offset=0,mask=false,extra=null){
    let aR=showAlpha*.52
    ro=ro*(1-aR)+235*aR;go=go*(1-aR)+64*aR;bo=bo*(1-aR)+52*aR
   }
-  out[o]=ro;out[o+1]=go;out[o+2]=bo;out[o+3]=raw?255:src[n+3]
+  out[o]=ro;out[o+1]=go;out[o+2]=bo;out[o+3]=step===4?src[n+3]*f*255:255
  }
  // Clarity (midtone local contrast) & Sharpen (high-frequency unsharp mask)
  const clarity=p.clarity||0,sharpen=p.sharpen||0

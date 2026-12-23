@@ -1,131 +1,93 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
-<title>Photo Lab</title><style>/*STYLE*/</style></head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'none'">
+<title>Photo Lab</title><meta name="theme-color" content="#d6d2c8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Photo Lab"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><style>/*STYLE*/</style></head>
 <body>
 <header>
- <div class="brand">
-  <button id="toggleLeft" class="hdr-icon" title="收合／展開左側濾鏡欄" aria-label="切換濾鏡欄"><b data-i="sidebar"></b></button>
-  <span class="title">Photo Lab</span>
- </div>
+ <h1>Photo Lab</h1>
+ <button class="open"><b data-i="photo"></b><span>開啟照片</span></button>
  <div class="file-meta">
-  <span id="filename"></span>
-  <span class="dot">·</span>
-  <span id="size"></span>
-  <span id="exifBar" class="exif-txt" title="點擊檢視完整拍攝資訊 EXIF" hidden></span>
+  <span id="filename"></span><span id="size"></span>
+  <button id="exifBar" title="查看完整拍攝資訊" hidden></button>
  </div>
- <span class="spacer"></span>
- <div class="hdr-tools">
-  <button id="undo" class="hdr-btn" title="復原 Ctrl+Z"><b data-i="undo"></b><span>復原</span></button>
-  <button id="reset" class="hdr-btn" title="重設全部"><b data-i="reset"></b><span>重設</span></button>
-  <span class="sep"></span>
-  <button class="hdr-btn open"><b data-i="plus"></b><span>開啟照片</span></button>
-  <button class="hdr-btn batchBtn"><b data-i="stack"></b><span>批量處理</span></button>
-  <button class="hdr-btn primary export"><b data-i="out"></b><span>匯出</span></button>
- </div>
+ <button id="install" title="安裝到這台裝置" hidden><b data-i="install"></b><span>安裝</span></button>
+ <button id="undo" title="復原（Ctrl+Z）"><b data-i="undo"></b><span>復原</span></button>
+ <button id="reset" title="清除全部調整"><b data-i="reset"></b><span>重設</span></button>
+ <button class="batchBtn" title="一次處理多張照片"><b data-i="stack"></b><span>批量</span></button>
+ <button class="export"><b data-i="out"></b><span>匯出</span></button>
 </header>
 
 <main>
- <!-- Left Panel: Presets / Looks Library -->
- <aside id="leftPanel">
-  <div class="panel-head">
-   <span>濾鏡預設</span>
-   <span class="spacer"></span>
-   <button id="store" class="txt-btn" title="儲存預設與匯出 LUT">存預設 / LUT</button>
-  </div>
-  <div id="browse">
-   <div class="search-box">
-    <input id="search" type="search" placeholder="搜尋 120 款濾鏡…" aria-label="搜尋濾鏡">
-    <button id="stars" class="seg-btn" title="收藏"><b data-i="heart"></b></button>
-    <button id="mine" class="seg-btn">我的</button>
-   </div>
-   <div class="cat-wrap">
-    <select id="catSelect" aria-label="濾鏡分類"></select>
-   </div>
-   <div id="grid"></div>
-  </div>
-  <div id="strength">
-   <div class="str-top"><span id="current">原色</span><span class="spacer"></span><span class="lbl">強度</span><output id="amount">100%</output></div>
-   <input id="mix" type="range" min="0" max="150" value="100" aria-label="濾鏡強度">
-  </div>
- </aside>
-
- <!-- Center Stage: Flat Matte Darkroom Canvas + Native Bottom Bar -->
- <section id="stage">
+ <section id="stage" aria-label="照片">
   <div id="viewport">
-   <div id="frame"><canvas id="original"></canvas><canvas id="edited"></canvas></div>
+   <div class="layer" id="origLayer"><div class="frame"><canvas id="original"></canvas><canvas id="origDetail" hidden></canvas></div></div>
+   <div class="layer" id="editLayer"><div class="frame"><canvas id="edited"></canvas><canvas id="editDetail" hidden></canvas></div></div>
    <canvas id="overlay"></canvas>
-   <div id="divider" hidden><span>‹ ›</span></div>
-   <div class="tag" id="tag" hidden>原圖</div>
+   <div id="divider" hidden><span><b data-i="split"></b></span></div>
+   <div id="tag" hidden>原圖</div>
   </div>
   <div id="filmstrip" hidden>
    <div class="fs-head">
-    <span id="fsCount">0 張照片</span>
-    <button id="fsAdd" class="fs-btn">＋ 加入照片</button>
-    <button id="fsCopy" class="fs-btn" title="複製目前照片的色彩參數">複製參數</button>
-    <button id="fsPaste" class="fs-btn" title="貼上色彩參數到目前照片" disabled>貼上</button>
-    <button id="fsSyncAll" class="fs-btn" title="將目前照片的色彩參數套用到全部照片（保留各自裁切與遮罩）">同步色彩到全部</button>
-    <span class="spacer"></span>
-    <button id="fsExportAll" class="fs-btn primary-sm">批量匯出全部</button>
+    <span id="fsCount"></span>
+    <button id="fsAdd">加入照片</button>
+    <button id="fsCopy" title="複製這張的調整，不含裁切與遮罩">複製調整</button>
+    <button id="fsPaste" title="把複製的調整貼到這張" disabled>貼上調整</button>
+    <button id="fsSyncAll" title="把這張的調整套用到全部照片，保留各自的裁切與遮罩">套用到全部</button>
+    <button id="fsExportAll">匯出全部</button>
    </div>
    <div id="fsList"></div>
   </div>
   <div class="stage-bar">
-   <div class="seg-group">
-    <button id="minus" aria-label="縮小"><b data-i="minus"></b></button>
-    <button id="zoom" title="符合視窗">100%</button>
-    <button id="plus" aria-label="放大"><b data-i="plus"></b></button>
-   </div>
-   <span class="sep"></span>
-   <button id="gridBtn" class="bar-btn" title="切換構圖格線"><b data-i="gridline"></b><span>格線</span></button>
-   <button id="clipBtn" class="bar-btn" title="過曝紅／死黑藍警示"><b data-i="warn"></b><span>過曝警示</span></button>
-   <button id="glassBtn" class="bar-btn" title="切換液態玻璃效果（關閉可省 GPU）"><b data-i="spark"></b><span>玻璃</span></button>
+   <button id="fit" title="顯示整張照片">符合</button>
+   <button id="actual" title="照片一個像素對應螢幕一個像素">1:1</button>
+   <button id="minus" class="ico" aria-label="縮小"><b data-i="minus"></b></button>
+   <output id="zoom" title="100% 為原始像素大小">100%</output>
+   <button id="plus" class="ico" aria-label="放大"><b data-i="plus"></b></button>
    <span class="spacer"></span>
-   <button id="compare" class="bar-btn" title="左右分割對照"><b data-i="split"></b><span>分割對照</span></button>
-   <button id="hold" class="bar-btn" title="按住檢視原圖"><b data-i="eye"></b><span>按住原圖</span></button>
+   <span id="surround" role="group" aria-label="照片周圍底色"><button aria-label="白底" title="白底"></button><button aria-label="淺灰底" title="淺灰底"></button><button aria-label="中灰底" title="中灰底"></button></span>
+   <button id="gridBtn" title="切換構圖格線"><b data-i="gridline"></b><span>格線</span></button>
+   <button id="clipBtn" title="標出過曝（紅）與死黑（藍）"><b data-i="warn"></b><span>曝光警示</span></button>
+   <button id="compare" title="左右分割，左邊是原圖"><b data-i="split"></b><span>對照</span></button>
+   <button id="hold" title="按住看原圖"><b data-i="eye"></b><span>按住看原圖</span></button>
   </div>
  </section>
 
- <!-- Right Panel: Develop / Inspector Modules -->
- <aside id="rightPanel">
-  <nav id="devTabs" aria-label="調整分區">
-   <button class="tab-btn active" data-ws="light">光影</button>
-   <button class="tab-btn" data-ws="color">色彩</button>
-   <button class="tab-btn" data-ws="detail">細節</button>
-   <button class="tab-btn" data-ws="mask">遮罩</button>
-   <button class="tab-btn" data-ws="crop">裁切</button>
-  </nav>
-  <div id="controls"></div>
+ <aside id="panel" aria-label="調整">
+  <canvas id="hist" width="512" height="120" aria-label="亮度分布圖"></canvas>
+  <div id="looksPanel">
+   <div class="look-tools">
+    <input id="search" type="search" placeholder="搜尋濾鏡" aria-label="搜尋濾鏡">
+    <select id="catSelect" aria-label="濾鏡分類"></select>
+    <button id="stars" class="ico" title="只看收藏" aria-label="只看收藏"><b data-i="heart"></b></button>
+    <button id="mine" title="只看我的預設">我的</button>
+   </div>
+   <div id="grid"></div>
+   <div id="strength">
+    <div class="str-top"><strong id="current">原色</strong><button id="store">存預設</button></div>
+    <label class="slider"><span>強度</span><input id="mix" type="range" min="0" max="150" value="100" aria-label="濾鏡強度"><output id="amount">100%</output></label>
+   </div>
+  </div>
+  <div id="controls" hidden></div>
  </aside>
+
+ <nav id="rail" aria-label="工具">
+  <button data-ws="looks"><b data-i="grid"></b>濾鏡</button>
+  <button data-ws="light"><b data-i="sun"></b>光影</button>
+  <button data-ws="color"><b data-i="palette"></b>色彩</button>
+  <button data-ws="detail"><b data-i="spark"></b>細節</button>
+  <button data-ws="mask"><b data-i="mask"></b>局部</button>
+  <button data-ws="crop"><b data-i="crop"></b>裁切</button>
+ </nav>
 </main>
 
-<!-- Mobile Bottom Switcher (hidden on desktop) -->
-<nav id="mobDock" aria-label="行動版切換">
- <button class="mob-btn active" data-m="looks">濾鏡</button>
- <button class="mob-btn" data-m="light">光影</button>
- <button class="mob-btn" data-m="color">色彩</button>
- <button class="mob-btn" data-m="detail">細節</button>
- <button class="mob-btn" data-m="mask">遮罩</button>
- <button class="mob-btn" data-m="crop">裁切</button>
-</nav>
-
-<input hidden type=file id="file" multiple accept=".jpg,.jpeg,.png,.webp,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.insp,image/jpeg,image/png">
-<input hidden type=file id="rawfile" accept=".nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,application/octet-stream">
+<input hidden type=file id="file" multiple accept=".jpg,.jpeg,.png,.insp,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.ori,.arq,.fff,.mos,.mef,.mrw,.kdc,.dcr,.k25,.erf,.gpr,.cap,.bay,.ptx,.mdc,.tif,.tiff,image/jpeg,image/png">
+<input hidden type=file id="rawfile">
 <input hidden type=file id="photo" multiple accept="image/jpeg,image/png">
-<input hidden type=file id="batchFiles" multiple accept=".jpg,.jpeg,.png,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.insp,image/jpeg,image/png">
-<dialog id="modal"><form method="dialog"><button aria-label="關閉" class="close">×</button></form><div id="content"></div></dialog>
+<input hidden type=file id="batchFiles" multiple accept=".jpg,.jpeg,.png,.insp,.nef,.nrw,.cr2,.cr3,.crw,.arw,.sr2,.srf,.raf,.dng,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.x3f,.raw,.ori,.arq,.fff,.mos,.mef,.mrw,.kdc,.dcr,.k25,.erf,.gpr,.cap,.bay,.ptx,.mdc,.tif,.tiff,image/jpeg,image/png">
+<dialog id="modal"><form method="dialog"><button aria-label="關閉" class="close"><b data-i="close"></b></button></form><div id="content"></div></dialog>
 <div id="toast" hidden role="status"></div>
-<div id="drop" hidden>放開以匯入照片（多張自動進入批量處理）</div>
-<svg aria-hidden="true" width="0" height="0" style="position:fixed;pointer-events:none">
- <defs>
-  <filter id="lg-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-   <feTurbulence type="fractalNoise" baseFrequency="0.012 0.012" numOctaves="2" seed="7" result="noise"/>
-   <feGaussianBlur in="noise" stdDeviation="2.4" result="soft"/>
-   <feDisplacementMap in="SourceGraphic" in2="soft" scale="14" xChannelSelector="R" yChannelSelector="G"/>
-  </filter>
- </defs>
-</svg>
+<div id="drop" hidden>放開就會開啟照片</div>
 <script type="text/plain" id="worker">/*WORKER*/</script>
 <script>
 /*APP*/

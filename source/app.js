@@ -2,7 +2,7 @@
 const $=s=>document.getElementById(s),all=s=>[...document.querySelectorAll(s)],copy=x=>JSON.parse(JSON.stringify(x))
 const paths={
  undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',reset:'M3 4v6h6M4 9a9 9 0 1 1 0 7',
- plus:'M5 12h14M12 5v14',minus:'M5 12h14',out:'M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6',
+ install:'M12 3v12m-5-5 5 5 5-5M4 20h16',plus:'M5 12h14M12 5v14',minus:'M5 12h14',out:'M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6',
  split:'M12 2v20M8 5H3v14h5M16 5h5v14h-5',eye:'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  edit:'M3 6h4m4 0h10M3 18h10m4 0h4M3 12h10m4 0h4M7 4v4m10 2v4m-4 2v4',
@@ -15,7 +15,9 @@ const paths={
  spark:'M12 3 14.2 9.8 21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z',
  layers:'M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5M3 18l9 5 9-5',
  crop:'M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2',
- sidebar:'M3 4h18v16H3zM9 4v16'
+ photo:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M16 9h.01',
+ mask:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 3v18M12 8h7M12 12h9M12 16h7',
+ close:'M6 6l12 12M18 6 6 18'
 }
 const icon=k=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'
 all('[data-i]').forEach(b=>b.innerHTML=icon(b.dataset.i))
@@ -26,8 +28,10 @@ function read(k){try{return JSON.parse(localStorage.getItem('ys1'+k))||[]}catch{
 function write(k,v){try{localStorage.setItem('ys1'+k,JSON.stringify(v));return true}catch{toast('此瀏覽器無法永久儲存，僅本次有效。');return false}}
 let mine=read('mine'),stars=read('stars'),cat='全部',state={p:blank(),name:'原色'},historyList=[],savedURL
 let roll=[],rollIndex=-1,pendingRollItem=null,copiedRecipe=null,currentExif=null,batchAppendMode=false,rollIdSeq=1
-let worker,ready=false,busy=false,seq=0,pending=false,drawing=false,ws='light',mobView='looks',localIndex=-1,maskIndex=-1,maskShow=-1,clipWarn=false,gridMode=0,histogram,colors=[],mask=false
-let dims,baseName,zoom=1,dx=0,dy=0,split=false,pos=.5,press=false,toastTimer,demo,loadTimer,frameBox={left:0,top:0,w:1,h:1}
+let worker,ready=false,busy=false,seq=0,pending=false,drawing=false,ws='looks',localIndex=-1,maskIndex=-1,maskShow=-1,clipWarn=false,gridMode=0,histogram,colors=[],mask=false
+let dims,baseName,zoom=1,dx=0,dy=0,split=false,pos=.5,press=false,toastTimer,demo,loadTimer,screenSpace='srgb',reader=null,frameBox={left:0,top:0,w:1,h:1}
+const area=$('viewport'),isMobile=()=>matchMedia('(max-width:900px)').matches
+const p3Screen=(()=>{try{return document.createElement('canvas').getContext('2d',{colorSpace:'display-p3'}).getContextAttributes().colorSpace==='display-p3'}catch{return false}})()
 function normalizeP(raw){
  let b=blank(),r=copy(raw||{})
  let out=Object.assign(b,r)
@@ -35,111 +39,6 @@ function normalizeP(raw){
  out.masks=Array.isArray(r.masks)?r.masks:[]
  out.local=Array.isArray(r.local)?r.local:[]
  return out
-}
-// Pure-JS bounds-checked EXIF parser for JPEG (APP1) and PNG (eXIf), supporting Little- & Big-Endian TIFF.
-function parseExifBuffer(buf){
- if(!buf||buf.byteLength<12)return null
- const a=new Uint8Array(buf),v=new DataView(buf)
- let tiff=-1
- if(a[0]===0xFF&&a[1]===0xD8){
-  let j=2
-  while(j+4<=a.length){
-   if(a[j]!==0xFF)break
-   while(j<a.length&&a[j]===0xFF)j++
-   if(j>=a.length)break
-   let marker=a[j++]
-   if(marker===0xDA||marker===0xD9)break
-   if(j+2>a.length)break
-   let len=v.getUint16(j,false)
-   if(len<2||j+len>a.length)break
-   if(marker===0xE1&&len>=8&&a[j+2]===0x45&&a[j+3]===0x78&&a[j+4]===0x69&&a[j+5]===0x66&&a[j+6]===0&&a[j+7]===0){
-    tiff=j+8;break
-   }
-   j+=len
-  }
- }else if(a[0]===0x89&&a[1]===0x50&&a[2]===0x4E&&a[3]===0x47){
-  let j=8
-  while(j+8<=a.length){
-   let len=v.getUint32(j,false),type=v.getUint32(j+4,false)
-   if(j+12+len>a.length)break
-   if(type===0x65584966){tiff=j+8;break}
-   if(type===0x49454E44)break
-   j+=len+12
-  }
- }
- if(tiff<0||tiff+8>a.length)return null
- const order=v.getUint16(tiff,false)
- if(order!==0x4949&&order!==0x4D4D)return null
- const le=order===0x4949
- if(v.getUint16(tiff+2,le)!==42)return null
- const ifd0Off=v.getUint32(tiff+4,le)
- const readAscii=(off,cnt)=>{
-  if(off<0||off+cnt>a.length)return ''
-  let s=''
-  for(let i=0;i<cnt;i++){
-   let ch=a[off+i];if(!ch)break
-   s+=String.fromCharCode(ch)
-  }
-  return s.trim()
- }
- const readRat=(off)=>{
-  if(off<0||off+8>a.length)return 0
-  let num=v.getUint32(off,le),den=v.getUint32(off+4,le)
-  return den?num/den:0
- }
- const readIfd=(relOff)=>{
-  const map={}
-  const off=tiff+relOff
-  if(relOff<=0||off+2>a.length)return map
-  const cnt=v.getUint16(off,le)
-  for(let i=0;i<cnt;i++){
-   const e=off+2+i*12
-   if(e+12>a.length)break
-   const tag=v.getUint16(e,le),type=v.getUint16(e+2,le),num=v.getUint32(e+4,le)
-   const valOff=e+8
-   const byteLen=(type===1||type===2||type===7)?num:(type===3?num*2:(type===4||type===9?num*4:(type===5||type===10?num*8:0)))
-   const dataPos=byteLen<=4?valOff:tiff+v.getUint32(valOff,le)
-   if(type===2)map[tag]=readAscii(dataPos,num)
-   else if(type===3)map[tag]=dataPos+2<=a.length?v.getUint16(dataPos,le):0
-   else if(type===4)map[tag]=dataPos+4<=a.length?v.getUint32(dataPos,le):0
-   else if(type===5){
-    if(num===1)map[tag]=readRat(dataPos)
-    else{
-     const arr=[]
-     for(let k=0;k<Math.min(num,4);k++)arr.push(readRat(dataPos+k*8))
-     map[tag]=arr
-    }
-   }
-  }
-  return map
- }
- const ifd0=readIfd(ifd0Off)
- const exifPtr=ifd0[0x8769]||0
- const sub=exifPtr?readIfd(exifPtr):{}
- const make=typeof ifd0[0x010F]==='string'?ifd0[0x010F]:''
- const model=typeof ifd0[0x0110]==='string'?ifd0[0x0110]:''
- const camera=model?(make&&!model.toLowerCase().startsWith(make.toLowerCase())?make+' '+model:model):make
- const lMake=typeof sub[0xA433]==='string'?sub[0xA433]:''
- let lens=typeof sub[0xA434]==='string'?sub[0xA434]:''
- if(lens&&lMake&&!lens.toLowerCase().startsWith(lMake.toLowerCase()))lens=lMake+' '+lens
- if(!lens&&Array.isArray(sub[0xA432])&&sub[0xA432][0]){
-  let [f1,f2,a1]=sub[0xA432]
-  let rf1=Math.round(f1),rf2=Math.round(f2||f1)
-  lens=(lMake?lMake+' ':'')+(rf1===rf2?rf1+'mm':rf1+'-'+rf2+'mm')+(a1?' f/'+(Math.round(a1*10)/10):'')
- }
- const focal=typeof sub[0x920A]==='number'&&sub[0x920A]>0?Math.round(sub[0x920A]*10)/10:0
- const focal35=typeof sub[0xA405]==='number'&&sub[0xA405]>0?Math.round(sub[0xA405]):0
- const aperture=typeof sub[0x829D]==='number'&&sub[0x829D]>0?Math.round(sub[0x829D]*10)/10:0
- const shutter=typeof sub[0x829A]==='number'&&sub[0x829A]>0?sub[0x829A]:0
- const iso=typeof sub[0x8827]==='number'&&sub[0x8827]>0?Math.round(sub[0x8827]):0
- const software=typeof ifd0[0x0131]==='string'?ifd0[0x0131]:''
- const desc=typeof ifd0[0x010E]==='string'?ifd0[0x010E]:''
- const date=typeof sub[0x9003]==='string'?sub[0x9003]:''
- if(!(camera||lens||focal||aperture||shutter||iso||software||desc||date))return null
- return {camera,make,model,lens,focal,focal35,aperture,shutter,iso,software,desc,date}
-}
-async function parseImageExif(file){
- try{return parseExifBuffer(await file.slice(0,262144).arrayBuffer())}catch{return null}
 }
 function fmtShutter(s){
  if(!s)return ''
@@ -158,7 +57,7 @@ function formatExif(ex){
   if(ex.desc)parts.push(ex.desc)
   else if(ex.software)parts.push(ex.software)
  }
- return parts.join(' · ')
+ return parts.join('　')
 }
 function showExifModal(){
  if(!currentExif)return toast('此照片未包含 EXIF 拍攝資訊。')
@@ -173,7 +72,8 @@ function showExifModal(){
   ['拍攝日期',ex.date||'—'],
   ['軟體／掃描',ex.software||'—'],
   ['描述／膠片註記',ex.desc||'—'],
-  ['影像尺寸',dims?(dims.W+' × '+dims.H+' · '+dims.info):'—']
+  ['影像尺寸',dims?dims.W+' × '+dims.H:'—'],
+  ['色彩',dims?dims.bits+' 位元，'+dims.space:'—']
  ]
  let html='<h2>拍攝資訊（EXIF）</h2><div class="exif-grid">'
  for(let [k,v] of rows)html+='<div class="exif-k">'+k+'</div><div class="exif-v"></div>'
@@ -201,11 +101,11 @@ function apply(item,resetAll=false){
  remember()
  let prevCrop=copy(P().crop),prevMasks=copy(P().masks)
  let nextP=normalizeP(item.p)
- if(!resetAll){nextP.crop=prevCrop;nextP.masks=prevMasks}
+ if(!resetAll){nextP.crop=prevCrop;nextP.masks=prevMasks;for(let k of ['nrL','nrD','nrC','ai'])nextP[k]=P()[k]}
  state={name:item.name,p:nextP};localIndex=-1;mask=false;maskShow=-1;sync()
 }
 function sync(){
- $('undo').disabled=!historyList.length;$('current').textContent=state.name;$('mix').value=P().mix;$('amount').textContent=P().mix+'%'
+ $('undo').disabled=!historyList.length;$('current').textContent=state.name;$('mix').value=P().mix;fill($('mix'),0);$('amount').textContent=P().mix+'%'
  all('.look').forEach(b=>b.classList.toggle('active',b.title===state.name))
  if(ready)panel()
  place()
@@ -227,33 +127,45 @@ function track(el,fn){
  el.oninput=()=>{if(!touched){remember();touched=true}fn(+el.value);draw()}
  el.onchange=el.onblur=()=>touched=false
 }
-track($('mix'),v=>{P().mix=v;$('amount').textContent=v+'%'})
-function draw(){
- seq++;pending=true
+// Fill the track from its neutral point to the current value.
+function fill(el,zero){let a=+el.min,b=+el.max,f=v=>(v-a)/(b-a)*100,x=f(clamp(zero,a,b)),y=f(+el.value);el.style.setProperty('--from',Math.min(x,y)+'%');el.style.setProperty('--to',Math.max(x,y)+'%')}
+track($('mix'),v=>{P().mix=v;fill($('mix'),0);$('amount').textContent=v+'%'})
+// Changes in quick succession are a drag: those frames skip the statistics on phones, and one complete frame follows when it stops.
+let lastDraw=0,settle=0
+function draw(whole){
+ const now=performance.now(),live=whole!==true&&now-lastDraw<150;lastDraw=now
+ clearTimeout(settle);settle=live?setTimeout(()=>{settle=0;draw(true)},130):0
+ seq++;pending=true;post(live)
+}
+function post(live){
  if(!drawing&&ready&&!busy){
-  pending=false;drawing=true;worker.postMessage({p:P(),id:seq,mask,index:localIndex,clipWarn,maskShow})
+  pending=false;drawing=true;worker.postMessage({p:P(),id:seq,mask,index:localIndex,clipWarn,maskShow,live,noStats:live&&isMobile()})
  }
 }
 function paint(c,data,w,h){
  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
- c.getContext('2d').putImageData(new ImageData(data,w,h),0,0)
+ const o={colorSpace:screenSpace};c.getContext('2d',o).putImageData(p3Screen?new ImageData(data,w,h,o):new ImageData(data,w,h),0,0)
 }
-function unlock(){all('aside').forEach(a=>a.inert=false);document.querySelector('main').inert=false;document.querySelector('header').inert=false}
+function lock(v){document.querySelector('main').inert=document.querySelector('header').inert=v}
+function freshCanvases(space){
+ screenSpace=space
+ for(let id of ['original','origDetail','edited','editDetail']){let a=$(id),b=document.createElement('canvas');b.id=id;b.hidden=id.endsWith('Detail');a.replaceWith(b)}
+}
 function fail(msg){
- unlock()
- busy=false;clearTimeout(loadTimer);drawing=false;decoder?.terminate();decoder=null;job=null
- dialog('<h2>未能完成</h2><p id="reason"></p><p>請確認格式與檔案完整性。若記憶體不足，可關閉其他分頁，或在匯出時選縮小尺寸。</p><button class="outline" id="retry">知道了</button>')
+ lock(false)
+ busy=false;clearTimeout(loadTimer);drawing=false;if(!ready)reader?.stop()
+ dialog('<h2>沒有完成</h2><p id="reason"></p><button class="outline" id="retry">知道了</button>')
  $('reason').textContent=msg;$('retry').onclick=closeModal;$('toast').hidden=true
 }
 function onResult({data:d}){
  if(d.error){if(d.failedLoad)ready=false;return fail(d.error)}
- if(d.portion)return chunk(d)
  if(d.status)return toast(d.status,true)
+ if(d.detail)return showDetail(d)
  if(d.ready){
-  unlock()
+  lock(false);freshCanvases(d.screen)
   clearTimeout(loadTimer);dims=d;ready=true;busy=false;drawing=pending=mask=false
   paint($('original'),d.original,d.w,d.h);paint($('edited'),d.original,d.w,d.h);delete d.original
-  $('size').textContent=d.W+' × '+d.H+'  ·  '+d.info
+  $('size').textContent=d.W+' × '+d.H+'，'+d.bits+' 位元 '+d.space
   currentExif=d.exif||null
   let exText=formatExif(currentExif)
   $('exifBar').textContent=exText;$('exifBar').hidden=!exText
@@ -267,52 +179,53 @@ function onResult({data:d}){
    state={name:'原色',p:blank()};historyList=[]
   }
   localIndex=-1;maskIndex=-1;maskShow=-1;colors=[];thumbs.clear()
-  toggle(false);sync();grid();renderFilmstrip();$('toast').hidden=true
+  sync();grid();renderFilmstrip();$('toast').hidden=true
  }else if(d.thumb){
   if(thumbs.has(d.thumb)){
    thumbs.set(d.thumb,d.data)
-   all('.look').forEach(el=>{if(el.title===d.thumb)paint(el.firstChild,d.data,dims.tWidth,dims.tHeight)})
+   all('.look').forEach(el=>{if(el.title===d.thumb)paint(el.firstChild,new Uint8ClampedArray(d.data),dims.tWidth,dims.tHeight)})
   }
  }else if(d.blob){
-  busy=false;finish(d);if(pending)draw()
+  busy=false;finish(d);if(pending)draw(true);else askDetail()
  }else{
   drawing=false
-  if(d.id===seq){
-   paint($('edited'),d.data,dims.w,dims.h)
+  // Every finished frame is shown, also when a newer one is already waiting. Otherwise the photo would stand still during a drag.
+  {
+   paint($('edited'),d.data,d.w,d.h);$('editDetail').hidden=true
    if(d.colors){colors=d.colors;histogram=d.hist;swatches();plotHist()}
   }
-  if(pending)draw()
+  if(pending)post(!!settle);else if(!settle)askDetail()
  }
 }
-const RAW_EXT=/\.(nef|nrw|cr2|cr3|crw|arw|sr2|srf|raf|dng|orf|rw2|pef|srw|rwl|3fr|iiq|x3f|raw)$/i
+
+const RAW_EXT=/\.(nef|nrw|cr2|cr3|crw|arw|sr2|srf|raf|dng|orf|rw2|pef|srw|rwl|3fr|iiq|x3f|raw|ori|arq|fff|mos|mef|mrw|kdc|dcr|k25|erf|gpr|cap|bay|ptx|mdc|tif|tiff)$/i
 async function validate(file){
- if(!file.size||file.size>200*1024**2)throw Error('檔案為空或超過 200 MiB。')
- let a=new Uint8Array(await file.slice(0,1024*1024).arrayBuffer()),v=new DataView(a.buffer),raw=RAW_EXT.test(file.name)
+ if(!file.size)throw Error('這個檔案是空的。')
+ let a=new Uint8Array(await file.slice(0,64).arrayBuffer())
+ // Judge by content first, so a misnamed photo still opens. Anything unknown goes to the RAW decoder, which knows more cameras than any list of endings.
+ if(a[0]===137&&a[1]===80||a[0]===255&&a[1]===216)return false
+ const tag=String.fromCharCode(...a.subarray(0,12)),box=tag.slice(4,8)==='ftyp'?tag.slice(8,12):''
+ if(/^(hei|hev|mif|msf|avi)/.test(box))throw Error('還不能開啟 HEIC 或 AVIF。請先轉成 JPG，或改拍 RAW。')
+ if(box&&box!=='crx '||/^(GIF8|%PDF|PK)/.test(tag)||tag.startsWith('RIFF'))throw Error('這不是可以調色的照片檔。請使用 JPG、PNG 或相機 RAW。')
+ return true
+}
+// Reads a file into a fresh worker. RAW decoding gets its own worker so its memory is freed right after.
+function openInWorker(file,raw,max,onmessage,onerror,onStatus){
+ if(typeof OffscreenCanvas==='undefined'||typeof DecompressionStream==='undefined')throw Error('瀏覽器版本太舊。請更新 Chrome、Edge、Firefox，或 iOS 16.4 以上的 Safari。')
+ const w=new Worker(workerURL);w.onmessage=onmessage;w.onerror=e=>onerror(e.message||'背景處理已停止，可能是記憶體不足。請關閉其他分頁後再試。')
+ let dec=null
+ const send=(m,t)=>w.postMessage({file,max,p3Screen,...m},t)
  if(raw){
-  // Support TIFF-based RAW (NEF/ARW/CR2/DNG/PEF/SRW/NRW/RWL/3FR/IIQ), ISO-BMFF (CR3), Fujifilm (RAF), Panasonic (RW2), Olympus (ORF), Sigma (X3F), Canon (CRW)
-  let h0=a.length>=4?v.getUint32(0):0,h4=a.length>=8?v.getUint32(4):0
-  let ok=[0x49492a00,0x4d4d002a,0x49492b00,0x4d4d002b,0x49495500,0x4949524f,0x49495253,0x464f5662,0x49491a00].includes(h0)
-   ||h4===0x66747970 // CR3 ISO-BMFF ftyp
-   ||(a.length>=15&&String.fromCharCode(...a.slice(0,8))==='FUJIFILM') // RAF
-  if(!ok)throw Error('RAW 檔頭不符或格式損毀，請選用相機原始檔（NEF / CR2 / CR3 / ARW / RAF / DNG / ORF / RW2 等）。')
-  return true
- }
- let w,h
- if(a[0]===137&&v.getUint32(0)===0x89504e47){
-  w=v.getUint32(16);h=v.getUint32(20)
-  for(let j=8;j+8<a.length;j+=v.getUint32(j)+12){
-   let t=v.getUint32(j+4);if(t===0x6163544c)throw Error('請選擇靜態 PNG。');if(t===0x49444154)break
+  dec=new Worker(workerURL);dec.onerror=e=>onerror('RAW 解碼中斷。'+(e.message||'可能是記憶體不足。'))
+  dec.onmessage=({data:d})=>{
+   if(d.status)return onStatus(d.status)
+   dec.terminate();dec=null
+   if(d.error)return onerror(d.error)
+   send({decoded:d.decoded},[d.decoded.full.buffer])
   }
- }else if(a[0]===255&&a[1]===216){
-  for(let j=2;j+9<a.length;){
-   if(a[j++]!==255)break
-   while(a[j]===255)j++
-   let t=a[j++];if([192,193,194].includes(t)){h=v.getUint16(j+3);w=v.getUint16(j+5);break}
-   let n=v.getUint16(j);if(n<2)break;j+=n
-  }
- }else throw Error('僅接受 JPG、PNG 或相機 RAW（NEF / CR2 / CR3 / ARW / RAF / DNG / ORF / RW2 等）。')
- if(!w||!h||w*h>105000000||Math.max(w,h)>16000)throw Error('無法辨識尺寸，或超過 1.05 億像素、長邊 16000 限制。')
- return false
+  dec.postMessage({raw:true,file})
+ }else send({})
+ return {w,stop(){w.terminate();dec?.terminate()}}
 }
 // Multi-photo Filmstrip (independent per-photo editing state & history)
 const blankJSON=JSON.stringify(blank())
@@ -367,13 +280,13 @@ function renderFilmstrip(){
  roll.forEach((it,idx)=>{
   let el=document.createElement('div')
   el.className='fs-item'+(idx===rollIndex?' active':'')
-  el.title=it.name+(it.edited?' · 已調整':'')
+  el.title=it.name+(it.edited?'（已調整）':'')
   el.onclick=e=>{if(e.target.classList.contains('fs-rm'))return;selectRollItem(idx)}
   if(it.thumbURL){
    let img=document.createElement('img');img.src=it.thumbURL;img.alt=it.name;el.append(img)
   }else{
    let ph=document.createElement('div');ph.className='fs-ph'
-   ph.textContent=RAW_EXT.test(it.file.name)?'RAW':'IMG'
+   ph.textContent=RAW_EXT.test(it.file.name)?'RAW':'照片'
    el.append(ph)
   }
   let nm=document.createElement('span');nm.className='fs-nm';nm.textContent=it.name;el.append(nm)
@@ -417,7 +330,7 @@ function addFilesToRoll(files,append=false){
  if(!append||startIdx===0){
   rollIndex=0;load(roll[0].file,roll[0])
  }else{
-  toast('已加入 '+arr.length+' 張照片，點擊下方膠片列即可逐張細調。')
+  toast('已加入 '+arr.length+' 張照片，在下方點選就能切換。')
  }
 }
 function selectRollItem(idx){
@@ -436,7 +349,7 @@ $('fsCopy').onclick=()=>{
  if(!ready)return
  copiedRecipe=copyColorRecipe()
  if($('fsPaste'))$('fsPaste').disabled=false
- toast('已複製「'+copiedRecipe.name+'」色彩參數（不含裁切與遮罩）')
+ toast('已複製這張的調整')
 }
 $('fsPaste').onclick=()=>{
  if(!ready||busy||!copiedRecipe)return
@@ -445,7 +358,7 @@ $('fsPaste').onclick=()=>{
  let nextP=normalizeP(copiedRecipe.p);nextP.crop=prevCrop;nextP.masks=prevMasks
  state={name:copiedRecipe.name,p:nextP};localIndex=-1;mask=false;maskShow=-1;sync()
  saveCurrentToRoll();renderFilmstrip()
- toast('已貼上色彩參數到目前照片')
+ toast('已貼上調整')
 }
 $('fsSyncAll').onclick=()=>{
  if(!ready||roll.length<2)return
@@ -456,28 +369,21 @@ $('fsSyncAll').onclick=()=>{
   it.state={name:r.name,p:np};it.edited=isStateEdited(it.state)
  })
  renderFilmstrip()
- toast('已將「'+r.name+'」色彩同步至全部 '+roll.length+' 張（保留各自裁切與遮罩）')
+ toast('已套用到全部 '+roll.length+' 張')
 }
 $('fsExportAll').onclick=()=>{saveCurrentToRoll();openBatch()}
 
+
 async function load(file,rollItem=null){
  if(!file||busy)return
- closeModal();busy=true;pendingRollItem=rollItem;toast('讀取照片…',true)
+ closeModal();busy=true;pendingRollItem=rollItem;toast('讀取照片…',true);lock(true)
  try{
-  let raw=await validate(file)
-  worker?.terminate();ready=false;all('aside').forEach(a=>a.inert=true);worker=new Worker(workerURL);worker.onmessage=onResult
-  worker.onerror=e=>{ready=false;fail(e.message||'背景處理已停止，請重新選取照片或換用桌機。')}
-  loadTimer=setTimeout(()=>{worker.terminate();fail('解碼逾時。')},90000)
-  $('palette')?.replaceChildren();$('original').width=$('edited').width=1
-  baseName=file.name.replace(/\.[^.]*$/,'')
-  $('filename').textContent=file===demo?'示範照片  /  水巷日光':file.name
-  $('size').textContent='讀取中'
-  worker.onmessage=({data:d})=>{
-   compat=d.compat
-   worker.onmessage=onResult
-   launch(file,raw).catch(e=>fail(e.message))
-  }
-  worker.postMessage({probe:true})
+  const raw=await validate(file)
+  reader?.stop();ready=false;clearTimeout(detailTimer);detailId++
+  baseName=file.name.replace(/\.[^.]*$/,'');document.body.classList.toggle('demo',file===demo)
+  $('filename').textContent=file===demo?'示範照片':file.name;$('size').textContent=''
+  loadTimer=setTimeout(()=>{reader?.stop();fail('讀取超過 5 分鐘仍未完成，已停止。')},300000)
+  reader=openInWorker(file,raw,isMobile()?900:1480,onResult,fail,s=>toast(s,true));worker=reader.w
  }catch(e){fail(e.message)}
 }
 function start(data){
@@ -493,8 +399,8 @@ for(let id of ['file','photo','rawfile'])$(id).onchange=e=>{
 }
 all('.open').forEach(b=>b.onclick=()=>{
  if(!matchMedia('(pointer:coarse)').matches)return $('file').click()
- dialog('<h2>選擇照片</h2><button class="primary" id="photos">照片圖庫 · JPG / PNG</button><button class="outline" id="files">瀏覽檔案 · 含各廠 RAW / DNG</button><p>支援 Nikon NEF、Canon CR2/CR3、Sony ARW、富士 RAF、Insta360 DNG 等。可一次多選進入膠片列逐張細調。</p><button id="any">全部檔案</button>')
- $('photos').onclick=()=>$('photo').click();$('files').onclick=()=>$('file').click();$('any').onclick=()=>{$('rawfile').removeAttribute('accept');$('rawfile').click()}
+ dialog('<h2>選擇照片</h2><button class="primary" id="photos">從相簿選 JPG 或 PNG</button><button class="outline" id="files">從檔案選，包含相機 RAW</button><button id="any">顯示全部檔案</button>')
+ $('photos').onclick=()=>$('photo').click();$('files').onclick=()=>$('file').click();$('any').onclick=()=>{$('rawfile').click()}
 })
 ondragover=e=>{e.preventDefault();$('drop').hidden=false};ondragleave=e=>{if(!e.relatedTarget)$('drop').hidden=true}
 ondrop=e=>{e.preventDefault();$('drop').hidden=true;let fs=[...e.dataTransfer.files];if(fs.length>1)addFilesToRoll(fs,true);else if(fs[0])addFilesToRoll(fs,roll.length>1)}
@@ -507,7 +413,7 @@ const observer=new IntersectionObserver(entries=>entries.forEach(({target:t,isIn
  observer.unobserve(t)
 }),{root:$('grid'),rootMargin:'130px'})
 function category(s){cat=s;$('search').value='';grid()}
-for(let s of ['全部',...series]){let o=document.createElement('option');o.value=s;o.textContent=s==='全部'?'全部分類（120 款）':s;$('catSelect').append(o)}
+for(let s of ['全部',...series]){let o=document.createElement('option');o.value=s;o.textContent=s==='全部'?'全部分類':s;$('catSelect').append(o)}
 $('catSelect').onchange=e=>category(e.target.value)
 $('stars').onclick=()=>category(cat==='收藏'?'全部':'收藏')
 $('mine').onclick=()=>category(cat==='我的'?'全部':'我的')
@@ -524,30 +430,30 @@ function grid(){
   if(!(name+c).toLowerCase().includes(q))continue
   let card=document.createElement('div');card.className='card';g.append(card)
   let b=btn(name,()=>apply(entry),card,'look'+(state.name===name?' active':''))
-  b.title=name;b.p=p;b.prepend(document.createElement('canvas'));observer.observe(b)
+  b.title=name;b.p=p;b.replaceChildren(document.createElement('canvas'),Object.assign(document.createElement('i'),{textContent:name}));observer.observe(b)
   let fav=btn('',()=>{stars=stars.includes(name)?stars.filter(x=>x!==name):[...stars,name];write('stars',stars);fav.classList.toggle('liked',stars.includes(name));if(cat==='收藏')grid()},card,'fav'+(stars.includes(name)?' liked':''))
   fav.innerHTML=icon('heart');fav.setAttribute('aria-label','收藏 '+name)
   if(c==='我的')btn('×',()=>{if(confirm('移除此預設？')){mine=mine.filter(x=>x!==entry);write('mine',mine);stars=stars.filter(x=>x!==name);write('stars',stars);thumbs.delete(name);grid()}},card,'del')
  }
- if(!g.childElementCount)g.innerHTML='<p style="grid-column:1/-1">'+(cat==='收藏'?'點縮圖上的愛心加入收藏。':cat==='我的'?'調好後按「存預設」。':'查無符合的濾鏡。')+'</p>'
+ if(!g.childElementCount)g.innerHTML='<p>'+(cat==='收藏'?'點濾鏡縮圖上的愛心，就會收在這裡。':cat==='我的'?'調好後按「存預設」。':'找不到這個濾鏡，換個字試試。')+'</p>'
 }
 $('store').onclick=()=>{
- dialog('<h2>預設管理與 LUT 匯出</h2>'+
-  '<p>在瀏覽器儲存目前參數與色域，或匯出 .cube 3D LUT／備份 JSON 預設包。</p>'+
+ dialog('<h2>存成預設</h2>'+
+  '<p>存在這個瀏覽器裡。清除瀏覽資料前，請先匯出備份。</p>'+
   '<input id="newName" maxlength="28" placeholder="預設名稱">'+
-  '<button class="primary" id="saveLook">儲存到「我的預設」</button>'+
+  '<button class="primary" id="saveLook">存到「我的」</button>'+
   '<p id="tip" style="margin:4px 0 8px"></p>'+
   '<div class="sec-title">匯出與備份</div>'+
-  '<button class="outline" id="exportLut">匯出目前調色為 .cube 3D LUT（33³）</button>'+
-  '<div class="batch-actions"><button class="outline" id="exportJson">匯出我的預設 JSON</button><button class="outline" id="importJsonBtn">匯入預設 JSON</button></div>'+
+  '<button class="outline" id="exportLut">匯出成 LUT（.cube）</button>'+
+  '<div class="batch-actions"><button class="outline" id="exportJson">匯出備份</button><button class="outline" id="importJsonBtn">匯入備份</button></div>'+
   '<input hidden type="file" id="importJsonFile" accept=".json,application/json">')
- $('newName').value=state.name.slice(0,22)+' · 私藏'
+ $('newName').value=state.name.slice(0,22)+' 2'
  $('saveLook').onclick=()=>{
   let name=$('newName').value.trim()
   if(!name||[...library,...mine].some(x=>x.name===name))return $('tip').textContent='請輸入未使用的名稱。'
-  let pSave=copy(P());pSave.crop=blank().crop;pSave.masks=[]
+  let pSave=copy(P());pSave.crop=blank().crop;pSave.masks=[];Object.assign(pSave,{nrL:0,nrD:50,nrC:0,ai:0})
   mine.unshift({name,p:pSave,cat:'我的'});let ok=write('mine',mine)
-  state.name=name;toggle(false);category('我的');sync();closeModal();if(ok)toast('已存入「我的」')
+  state.name=name;setWorkspace('looks');category('我的');sync();closeModal();if(ok)toast('已存入「我的」')
  }
  $('exportLut').onclick=()=>exportCubeLut()
  $('exportJson').onclick=()=>{
@@ -570,7 +476,7 @@ $('store').onclick=()=>{
     mine.unshift({name:nm,p:normalizeP(it.p),cat:'我的'});added++
    }
    if(!added)return toast('找不到有效的預設資料。')
-   write('mine',mine);toggle(false);category('我的');closeModal();toast('已匯入 '+added+' 款預設')
+   write('mine',mine);setWorkspace('looks');category('我的');closeModal();toast('已匯入 '+added+' 款預設')
   }catch{toast('JSON 格式無效，匯入失敗。')}
  }
 }
@@ -591,32 +497,54 @@ function exportCubeLut(){
  a.href=u;a.download=(state.name||'PhotoLab').replace(/[\\/:*?"<>|]/g,'_')+'.cube';a.click()
  setTimeout(()=>URL.revokeObjectURL(u),4000);toast('已匯出 33³ .cube LUT')
 }
+
+let V={w:1,h:1,cx:0,cy:0,k:1,fit:1,co:1,si:0,fx:1,fy:1,clip:[0,0,1,1]},detailTimer,detailId=0,shownP=''
+const dpr=()=>devicePixelRatio||1
+function toView(nx,ny){let X=(nx-.5)*V.w,Y=(ny-.5)*V.h;return [V.cx+(X*V.co-Y*V.si)*V.fx,V.cy+(X*V.si+Y*V.co)*V.fy]}
+function toSrc(x,y){let X=(x-V.cx)/V.fx,Y=(y-V.cy)/V.fy;return [(X*V.co+Y*V.si)/V.w+.5,(-X*V.si+Y*V.co)/V.h+.5]}
 function place(){
- let area=$('viewport'),A=area.clientWidth,B=area.clientHeight
- if(!dims||!A||!B)return
- let c=P().crop||blank().crop
- let rot=((c.rot||0)%360+360)%360
- let rw=rot===90||rot===270?dims.h:dims.w,rh=rot===90||rot===270?dims.w:dims.h
- let k=Math.min(A/rw,B/rh)*zoom
- let w=dims.w*k,h=dims.h*k,dispW=rw*k,dispH=rh*k
- dx=Math.min(Math.max(0,(dispW-A)/2),Math.max(Math.min(0,(A-dispW)/2),dx))
- dy=Math.min(Math.max(0,(dispH-B)/2),Math.max(Math.min(0,(B-dispH)/2),dy))
- let left=(A-w)/2+dx,top=(B-h)/2+dy
- let rad=(c.angle||0)*Math.PI/180,ar=Math.abs(rad)
- let straighZoom=ar>1e-4?(Math.cos(ar)+Math.sin(ar)*Math.max(rw/rh,rh/rw)):1
- let tf=`scale(${(c.flipH?-1:1)*straighZoom},${(c.flipV?-1:1)*straighZoom}) rotate(${rot+(c.angle||0)}deg)`
- Object.assign($('frame').style,{width:w+'px',height:h+'px',left:left+'px',top:top+'px',transform:tf,transformOrigin:'center center'})
- frameBox={left:(A-dispW)/2+dx,top:(B-dispH)/2+dy,w:dispW,h:dispH}
- $('zoom').textContent=Math.round(zoom*100)+'%'
- let inCrop=ws==='crop'
- let cl=inCrop?0:(c.x||0)*100,ct=inCrop?0:(c.y||0)*100,cr=inCrop?0:(1-(c.x||0)-(c.w??1))*100,cb=inCrop?0:(1-(c.y||0)-(c.h??1))*100
- let splitPct=Math.min(100,Math.max(0,(pos*A-left)/w*100))
- $('edited').style.clipPath=split?'inset('+ct+'% '+cr+'% '+cb+'% '+Math.max(cl,splitPct)+'%)':(cl||ct||cr||cb?'inset('+ct+'% '+cr+'% '+cb+'% '+cl+'%)':'none')
- $('original').style.visibility=press||split?'visible':'hidden'
- $('original').style.clipPath=press?(cl||ct||cr||cb?'inset('+ct+'% '+cr+'% '+cb+'% '+cl+'%)':'none'):'inset('+ct+'% '+Math.max(cr,100-splitPct)+'% '+cb+'% '+cl+'%)'
- $('edited').style.visibility=press?'hidden':'visible';$('divider').hidden=!split||press;$('divider').style.left=pos*100+'%';$('tag').hidden=!press&&!split
- $('compare').classList.toggle('active',split)
- drawOverlay()
+ const A=area.clientWidth,B=area.clientHeight;if(!dims||!A||!B)return
+ const c=P().crop||blank().crop,q=ws==='crop'?{x:0,y:0,w:1,h:1}:c,rot=((c.rot||0)%360+360)%360,side=rot===90||rot===270
+ const RW=side?dims.H:dims.W,RH=side?dims.W:dims.H,pad=isMobile()?10:28,d=dpr()
+ // Fit never enlarges beyond the photo's own pixels.
+ const fit=Math.min((A-pad*2)/(q.w*RW),(B-pad*2)/(q.h*RH),1/d),k=fit*zoom,dw=RW*k,dh=RH*k
+ const lx=Math.max(0,(q.w*dw-A)/2),ly=Math.max(0,(q.h*dh-B)/2);dx=clamp(dx,-lx,lx);dy=clamp(dy,-ly,ly)
+ let cx=A/2+dx-(q.x+q.w/2-.5)*dw,cy=B/2+dy-(q.y+q.h/2-.5)*dh
+ const w=dims.W*k,h=dims.H*k,snap=x=>Math.round(x*d)/d,left=snap(cx-w/2),top=snap(cy-h/2);cx=left+w/2;cy=top+h/2
+ const rad=(c.angle||0)*Math.PI/180,ar=Math.abs(rad),z=ar>1e-4?Math.cos(ar)+Math.sin(ar)*Math.max(RW/RH,RH/RW):1,t=rot*Math.PI/180+rad
+ const x0=cx-dw/2+q.x*dw,y0=cy-dh/2+q.y*dh
+ V={w,h,cx,cy,k,z,fit,co:Math.cos(t),si:Math.sin(t),fx:(c.flipH?-1:1)*z,fy:(c.flipV?-1:1)*z,clip:[x0,y0,x0+q.w*dw,y0+q.h*dh]}
+ frameBox={left:cx-dw/2,top:cy-dh/2,w:dw,h:dh}
+ all('.frame').forEach(f=>Object.assign(f.style,{width:w+'px',height:h+'px',left:left+'px',top:top+'px',transform:t||z!==1||V.fx<0||V.fy<0?'scale('+V.fx+','+V.fy+') rotate('+(rot+(c.angle||0))+'deg)':'none'}))
+ const [l,u,r,b]=V.clip,s=pos*A,box=(x,X)=>'inset('+u+'px '+(A-X)+'px '+(B-b)+'px '+x+'px)'
+ $('editLayer').style.clipPath=box(split?Math.max(l,Math.min(s,r)):l,r)
+ $('origLayer').style.clipPath=box(l,split&&!press?Math.min(r,Math.max(s,l)):r)
+ $('origLayer').style.visibility=press||split?'visible':'hidden';$('editLayer').style.visibility=press?'hidden':'visible'
+ $('divider').hidden=!split||press;$('divider').style.left=s+'px';$('tag').hidden=!press&&!split
+ $('zoom').textContent=Math.round(k*d*100)+'%'
+ $('compare').classList.toggle('active',split);$('fit').classList.toggle('active',zoom===1);$('actual').classList.toggle('active',Math.abs(k*d-1)<.001&&zoom!==1)
+ drawOverlay();askDetail()
+}
+// The quick preview is small. Once things settle, fetch exactly the visible part at screen resolution or 1:1.
+function askDetail(){
+ clearTimeout(detailTimer);if(!ready||busy)return
+ detailTimer=setTimeout(()=>{
+  if(!ready||busy||drawing||pending)return
+  const A=area.clientWidth,B=area.clientHeight,[l,u,r,b]=V.clip,X=[Math.max(0,l),Math.min(A,r)],Y=[Math.max(0,u),Math.min(B,b)]
+  if(X[1]<=X[0]||Y[1]<=Y[0])return
+  const s=V.k*V.z*dpr();if(dims.w/dims.W>=Math.min(1,s)*.999)return
+  const pts=[[X[0],Y[0]],[X[1],Y[0]],[X[0],Y[1]],[X[1],Y[1]]].map(p=>toSrc(...p)),xs=pts.map(p=>p[0]*dims.W),ys=pts.map(p=>p[1]*dims.H)
+  const x=clamp(Math.floor(Math.min(...xs)),0,dims.W-1),y=clamp(Math.floor(Math.min(...ys)),0,dims.H-1),w=clamp(Math.ceil(Math.max(...xs)),x+1,dims.W)-x,h=clamp(Math.ceil(Math.max(...ys)),y+1,dims.H)-y
+  const f=Math.min(1,s,Math.sqrt(14e6/(w*h))),d={x,y,w,h,dw:f===1?w:Math.max(1,Math.round(w*f)),dh:f===1?h:Math.max(1,Math.round(h*f)),smooth:s<2}
+  detailId++
+  worker.postMessage({detail:d,p:P(),id:detailId,seq,mask,clipWarn,maskShow})
+  if(split||press)worker.postMessage({detail:d,p:P(),id:detailId,orig:true})
+ },110)
+}
+function showDetail({detail:d,data,id,orig}){
+ if(id!==detailId||!orig&&(drawing||pending))return
+ const c=$(orig?'origDetail':'editDetail');paint(c,data,d.dw,d.dh);c.hidden=false
+ Object.assign(c.style,{left:d.x/dims.W*100+'%',top:d.y/dims.H*100+'%',width:d.w/dims.W*100+'%',height:d.h/dims.H*100+'%',imageRendering:d.smooth?'auto':'pixelated'})
 }
 function drawOverlay(){
  let ov=$('overlay'),area=$('viewport'),A=area.clientWidth,B=area.clientHeight
@@ -630,7 +558,7 @@ function drawOverlay(){
  let gx=fx+(c.x||0)*fw,gy=fy+(c.y||0)*fh,gw=(c.w??1)*fw,gh=(c.h??1)*fh
  if(gridMode>0||inCrop){
   let gm=gridMode>0?gridMode:1
-  ctx.save();ctx.strokeStyle='rgba(255,255,255,0.42)';ctx.lineWidth=1
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1
   ctx.beginPath()
   if(gm===1){
    for(let i=1;i<=2;i++){ctx.moveTo(gx+gw*i/3,gy);ctx.lineTo(gx+gw*i/3,gy+gh);ctx.moveTo(gx,gy+gh*i/3);ctx.lineTo(gx+gw,gy+gh*i/3)}
@@ -646,7 +574,7 @@ function drawOverlay(){
  }
  if(inCrop){
   ctx.save()
-  ctx.fillStyle='rgba(0,0,0,0.58)'
+  ctx.fillStyle='rgba(238,238,238,.74)'
   ctx.fillRect(fx,fy,fw,Math.max(0,gy-fy))
   ctx.fillRect(fx,gy+gh,fw,Math.max(0,fy+fh-(gy+gh)))
   ctx.fillRect(fx,gy,Math.max(0,gx-fx),gh)
@@ -660,24 +588,21 @@ function drawOverlay(){
  }
  if(inMask&&maskIndex>=0&&P().masks[maskIndex]){
   let m=P().masks[maskIndex]
-  ctx.save();ctx.strokeStyle='#649cf0';ctx.lineWidth=1.8
+  ctx.save();ctx.strokeStyle='#ffc400';ctx.lineWidth=2;ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=2
   const dot=(x,y,lbl)=>{
-   ctx.beginPath();ctx.fillStyle='#649cf0';ctx.arc(x,y,6,0,7);ctx.fill()
+   ctx.beginPath();ctx.fillStyle='#ffc400';ctx.arc(x,y,6,0,7);ctx.fill()
    ctx.strokeStyle='#141414';ctx.lineWidth=1.5;ctx.stroke()
    if(lbl){ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(lbl,x+9,y+4)}
   }
+  const path=pts=>{ctx.setLineDash([6,4]);ctx.beginPath();pts.forEach(p=>ctx.lineTo(...toView(...p)));ctx.stroke();ctx.setLineDash([])},at=(x,y,l)=>dot(...toView(x,y),l)
   if(m.type==='linear'){
-   let x1=fx+m.x1*fw,y1=fy+m.y1*fh,x2=fx+m.x2*fw,y2=fy+m.y2*fh
-   ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])
-   dot(x1,y1,'套用');dot(x2,y2,'漸出')
+   path([[m.x1,m.y1],[m.x2,m.y2]]);at(m.x1,m.y1,'套用');at(m.x2,m.y2,'漸出')
   }else if(m.type==='radial'){
-   let cx=fx+m.cx*fw,cy=fy+m.cy*fh,rx=m.rx*fw,ry=m.ry*fh
-   ctx.setLineDash([6,4]);ctx.beginPath();ctx.ellipse(cx,cy,Math.max(4,rx),Math.max(4,ry),0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([])
-   dot(cx,cy,'中心');dot(cx+rx,cy,'寬');dot(cx,cy+ry,'高')
-  }else if(m.type==='rect'){
-   let cx=fx+m.cx*fw,cy=fy+m.cy*fh,rx=m.rx*fw,ry=m.ry*fh
-   ctx.setLineDash([6,4]);ctx.strokeRect(cx-rx,cy-ry,rx*2,ry*2);ctx.setLineDash([])
-   dot(cx,cy,'中心');dot(cx+rx,cy+ry,'縮放')
+   path(Array.from({length:65},(_,i)=>[m.cx+m.rx*Math.cos(i*Math.PI/32),m.cy+m.ry*Math.sin(i*Math.PI/32)]))
+   at(m.cx,m.cy,'中心');at(m.cx+m.rx,m.cy,'寬');at(m.cx,m.cy+m.ry,'高')
+  }else{
+   path([[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a,b])=>[m.cx+a*m.rx,m.cy+b*m.ry]))
+   at(m.cx,m.cy,'中心');at(m.cx+m.rx,m.cy+m.ry,'縮放')
   }
   ctx.restore()
  }
@@ -689,25 +614,23 @@ $('gridBtn').onclick=()=>{
  $('gridBtn').querySelector('span').textContent=gridNames[gridMode]
  drawOverlay()
 }
-{
- let off=false;try{off=localStorage.getItem('ys1glass')==='0'}catch{}
- document.body.classList.toggle('no-glass',off)
- $('glassBtn').classList.toggle('active',!off)
-}
-$('glassBtn').onclick=()=>{
- let off=!document.body.classList.contains('no-glass')
- document.body.classList.toggle('no-glass',off)
- $('glassBtn').classList.toggle('active',!off)
- try{localStorage.setItem('ys1glass',off?'0':'1')}catch{}
-}
+function setSurround(i){document.body.dataset.surround=i;[...$('surround').children].forEach((b,k)=>{b.classList.toggle('active',k===i);b.setAttribute('aria-pressed',k===i)});try{localStorage.setItem('ys1surround',i)}catch{}}
+[...$('surround').children].forEach((b,i)=>b.onclick=()=>setSurround(i))
+{let v=1;try{v=+(localStorage.getItem('ys1surround')??1)}catch{}setSurround(v)}
 $('clipBtn').onclick=()=>{
  clipWarn=!clipWarn
  $('clipBtn').classList.toggle('active',clipWarn)
  draw()
 }
-new ResizeObserver(place).observe($('viewport'))
-function scale(z){zoom=Math.max(1,Math.min(6,z));place()}
-$('plus').onclick=()=>scale(zoom*1.4);$('minus').onclick=()=>scale(zoom/1.4);$('zoom').onclick=()=>scale(1)
+new ResizeObserver(place).observe(area)
+// Zoom around a point of the stage; the limit is 8 screen pixels per photo pixel.
+function scale(z,ax=area.clientWidth/2,ay=area.clientHeight/2){
+ z=clamp(z,1,Math.max(1,8/(V.fit*dpr())));let f=z/zoom,ox=ax-area.clientWidth/2,oy=ay-area.clientHeight/2
+ dx=ox-(ox-dx)*f;dy=oy-(oy-dy)*f;zoom=z;place()
+}
+const actual=(x,y)=>scale(1/(V.fit*dpr()),x,y)
+$('plus').onclick=()=>scale(zoom*1.4);$('minus').onclick=()=>scale(zoom/1.4);$('fit').onclick=()=>scale(1);$('actual').onclick=()=>actual()
+area.ondblclick=e=>{if(ws==='crop'||ws==='mask'||split)return;let r=area.getBoundingClientRect();zoom>1?scale(1):actual(e.clientX-r.left,e.clientY-r.top)}
 $('compare').onclick=()=>{split=!split;pos=.5;place()}
 function held(b,fn){
  b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);fn(true)}
@@ -715,9 +638,9 @@ function held(b,fn){
  b.onkeydown=e=>{if(e.key===' '||e.key==='Enter')fn(true)};b.onkeyup=b.onblur=()=>fn(false)
 }
 held($('hold'),v=>{press=v;place()})
-const area=$('viewport'),ptr=new Map()
+const ptr=new Map()
 let dragSplit=false,dragMode=null,dragStart=null
-area.onwheel=e=>{e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.002))}
+area.onwheel=e=>{e.preventDefault();let r=area.getBoundingClientRect();scale(zoom*Math.exp(-e.deltaY*.002),e.clientX-r.left,e.clientY-r.top)}
 function hitDist(x,y,tx,ty){return Math.hypot(x-tx,y-ty)<20}
 area.onpointerdown=e=>{
  area.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e)
@@ -733,19 +656,8 @@ area.onpointerdown=e=>{
  }
  if(ws==='mask'&&maskIndex>=0&&P().masks[maskIndex]&&ptr.size===1){
   let m=P().masks[maskIndex]
-  if(m.type==='linear'){
-   if(hitDist(px,py,fx+m.x1*fw,fy+m.y1*fh))dragMode='mask:p1'
-   else if(hitDist(px,py,fx+m.x2*fw,fy+m.y2*fh))dragMode='mask:p2'
-  }else if(m.type==='radial'){
-   let cx=fx+m.cx*fw,cy=fy+m.cy*fh
-   if(hitDist(px,py,cx+m.rx*fw,cy))dragMode='mask:rx'
-   else if(hitDist(px,py,cx,cy+m.ry*fh))dragMode='mask:ry'
-   else if(hitDist(px,py,cx,cy))dragMode='mask:c'
-  }else if(m.type==='rect'){
-   let cx=fx+m.cx*fw,cy=fy+m.cy*fh
-   if(hitDist(px,py,cx+m.rx*fw,cy+m.ry*fh))dragMode='mask:rxy'
-   else if(hitDist(px,py,cx,cy))dragMode='mask:c'
-  }
+  let hits=m.type==='linear'?[['p1',m.x1,m.y1],['p2',m.x2,m.y2]]:m.type==='radial'?[['rx',m.cx+m.rx,m.cy],['ry',m.cx,m.cy+m.ry],['c',m.cx,m.cy]]:[['rxy',m.cx+m.rx,m.cy+m.ry],['c',m.cx,m.cy]]
+  for(let [k,x,y] of hits)if(hitDist(px,py,...toView(x,y))){dragMode='mask:'+k;break}
   if(dragMode){remember();dragStart={px,py,m:copy(m)};return}
  }
  dragSplit=split&&(zoom===1||Math.abs(px-pos*area.clientWidth)<30)
@@ -787,7 +699,7 @@ area.onpointermove=e=>{
   ptr.set(e.pointerId,e);place();return
  }
  if(dragMode?.startsWith('mask:')){
-  let m=P().masks[maskIndex],nx=clamp((px-fx)/fw,0,1),ny=clamp((py-fy)/fh,0,1),k=dragMode.slice(5)
+  let m=P().masks[maskIndex],[nx,ny]=toSrc(px,py).map(v=>clamp(v)),k=dragMode.slice(5)
   if(k==='p1'){m.x1=nx;m.y1=ny}
   else if(k==='p2'){m.x2=nx;m.y2=ny}
   else if(k==='c'){m.cx=nx;m.cy=ny}
@@ -815,52 +727,19 @@ function swatches(){
    }else P().local[localIndex]=l
    accOpen['主色色卡']=true;setWorkspace('color')
   },el)
-  b.style.background=hex(c);b.style.color=c[0]*.21+c[1]*.72+c[2]*.07>147?'#161718':'white'
+  b.style.background=hex(c);b.style.color=c[0]*.21+c[1]*.72+c[2]*.07>140?'#111':'#fff'
   b.title='調整 '+hex(c)
  })
 }
-const accOpen={'直方圖':true,'基本光線':true,'色調曲線':false,'白平衡與彩度':true,'主色色卡':true,'HSL 八色混合':false,'色彩分級（三色輪）':false,'質感與銳利':true,'暗角（Vignette）':true,'底片顆粒（Film Grain）':true,'裁切比例與校正':true,'旋轉、翻轉與格線':true}
-const isMobile=()=>matchMedia('(max-width:900px)').matches
-function applyMobPane(){
- if(isMobile()){
-  $('leftPanel').classList.toggle('mob-hide',mobView!=='looks')
-  $('rightPanel').classList.toggle('mob-hide',mobView==='looks')
- }else{
-  $('leftPanel').classList.remove('mob-hide')
-  $('rightPanel').classList.remove('mob-hide')
- }
-}
+const accOpen={'基本光線':true,'色調曲線':false,'白平衡與彩度':true,'主色色卡':true,'HSL 八色混合':false,'色彩分級（三色輪）':false,'降噪':true,'AI 降噪':true,'質感與銳利':true,'暗角':true,'底片顆粒':true,'裁切比例與校正':true,'旋轉、翻轉與格線':true}
 function setWorkspace(next){
- if(next==='looks'){
-  mobView='looks'
-  if(!isMobile())$('leftPanel').classList.remove('collapsed')
- }else{
-  ws=next;mobView=next
-  if(ws!=='mask')maskShow=-1
- }
- document.body.classList.toggle('ws-crop',ws==='crop')
- document.body.classList.toggle('ws-mask',ws==='mask')
- all('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.ws===ws))
- all('.mob-btn').forEach(b=>b.classList.toggle('active',b.dataset.m===(isMobile()?mobView:ws)))
- applyMobPane()
+ ws=next;if(ws!=='mask')maskShow=-1
+ all('#rail button').forEach(b=>{b.classList.toggle('active',b.dataset.ws===ws);b.setAttribute('aria-pressed',b.dataset.ws===ws)})
+ $('looksPanel').hidden=ws!=='looks';$('controls').hidden=ws==='looks'
  if(ready)panel()
- place()
- draw()
+ place();draw()
 }
-function toggle(v){
- if(v)setWorkspace('color')
- else if(isMobile())setWorkspace('looks')
- else{
-  $('leftPanel').classList.remove('collapsed')
-  applyMobPane()
-  if(ready)panel()
- }
-}
-$('toggleLeft').onclick=()=>{$('leftPanel').classList.toggle('collapsed');place()}
-all('.tab-btn').forEach(b=>b.onclick=()=>setWorkspace(b.dataset.ws))
-all('.mob-btn').forEach(b=>b.onclick=()=>setWorkspace(b.dataset.m))
-addEventListener('resize',applyMobPane)
-applyMobPane()
+all('#rail button').forEach(b=>b.onclick=()=>{$('controls').scrollTop=0;setWorkspace(b.dataset.ws)})
 let root=$('controls'),curBox=root,color=1,wheel=0
 function accSection(title,defaultOpen=true){
  let open=title in accOpen?accOpen[title]:defaultOpen
@@ -879,10 +758,11 @@ function slider(name,obj,key,min=-100,max=100,on=()=>{},step=1,defVal=0){
   if(key==='angle'){let n=Number(v);return (n>0?'+':'')+n.toFixed(1)+'°'}
   return v
  }
- input.value=obj[key];out.textContent=fmt(obj[key])
- track(input,v=>{obj[key]=v;out.textContent=fmt(v);on()})
- label.firstChild.ondblclick=()=>{remember();obj[key]=defVal;input.value=defVal;out.textContent=fmt(defVal);on();draw()}
- return ()=>{input.value=obj[key];out.textContent=fmt(obj[key])}
+ const paintTrack=()=>fill(input,defVal)
+ input.value=obj[key];out.textContent=fmt(obj[key]);paintTrack()
+ track(input,v=>{obj[key]=v;out.textContent=fmt(v);paintTrack();on()})
+ label.firstChild.ondblclick=()=>{remember();obj[key]=defVal;input.value=defVal;out.textContent=fmt(defVal);paintTrack();on();draw()}
+ return ()=>{input.value=obj[key];out.textContent=fmt(obj[key]);paintTrack()}
 }
 function row(){let div=document.createElement('div');div.className='row scroll';curBox.append(div);return div}
 function hint(text){let p=document.createElement('p');p.className='hint-txt';p.textContent=text;curBox.append(p)}
@@ -892,7 +772,7 @@ function graph(id,w,h){
 function plotHist(){
  if(!$('hist')||!histogram)return
  let ctx=$('hist').getContext('2d'),max=Math.max(...histogram)||1
- ctx.clearRect(0,0,512,120);ctx.fillStyle='#8fa3bf'
+ ctx.clearRect(0,0,512,120);ctx.fillStyle='#3a3a3a'
  histogram.forEach((v,i)=>ctx.fillRect(i*2,120,2,-116*Math.sqrt(v/max)))
 }
 function point(e,c){let r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
@@ -903,11 +783,11 @@ function touch(c,fn){
 function curveUI(p){
  let c=graph('curve',600,300),ctx=c.getContext('2d'),node=0
  function plot(){
-  ctx.clearRect(0,0,600,300);ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=2
+  ctx.clearRect(0,0,600,300);ctx.strokeStyle='#d3cfc4';ctx.lineWidth=2
   for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(i*150,0);ctx.lineTo(i*150,300);ctx.moveTo(0,75*i);ctx.lineTo(600,i*75);ctx.stroke()}
-  ctx.beginPath();ctx.strokeStyle='rgba(255,255,255,0.22)';ctx.moveTo(0,300);ctx.lineTo(600,0);ctx.stroke()
+  ctx.beginPath();ctx.strokeStyle='#a8a294';ctx.moveTo(0,300);ctx.lineTo(600,0);ctx.stroke()
   let ys=p.curve.map((d,i)=>i/4+d/255)
-  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#d8dce3';ctx.lineWidth=4
+  ctx.beginPath();ctx.strokeStyle=ctx.fillStyle='#1b1b1b';ctx.lineWidth=4
   for(let x=0;x<=600;x++)ctx.lineTo(x,(1-spline(ys,x/600))*300)
   ctx.stroke()
   ys.forEach((y,i)=>{ctx.beginPath();ctx.arc(i*150,300-y*300,10,0,7);ctx.fill()})
@@ -929,7 +809,7 @@ function wheelUI(p){
 }
 function makeLayer(c){return {rgb:c,h:0,s:0,l:0,range:45,target:c,power:0}}
 function addFive(p){
- const b=btn('鎖定目前五色・自訂色票',()=>{
+ const b=btn('鎖定目前五色',()=>{
   if(colors.length!==5)return toast('尚未取得五色。')
   if(p.local.length>7)return toast('請先移除部分選色，保留五個位置。')
   remember()
@@ -937,15 +817,15 @@ function addFive(p){
   p.local.push(...colors.map(c=>({...makeLayer(c),fixed:true})))
   panel()
  },curBox,'outline')
- b.style.width='100%';b.style.marginTop='6px'
+
 }
 function localUI(p){
  let pal=document.createElement('div');pal.id='palette';curBox.append(pal);swatches()
- if(!p.local.length){hint('點擊上方五色色卡任一色塊即可針對該色域微調，或一鍵鎖定五色。');addFive(p);return}
+ if(!p.local.length){hint('點一個顏色，就能只調整照片裡的那個顏色。');addFive(p);return}
  if(localIndex<0||!p.local[localIndex])localIndex=p.local.length-1
  let l=p.local[localIndex],c=l.rgb
  if(p.local.length>1){let line=row();p.local.forEach((x,i)=>{let b=btn(String(i+1),()=>{localIndex=i;panel()},line,i===localIndex?'active':'');b.style.borderBottom='3px solid '+hex(x.rgb)})}
- let bar=row();bar.innerHTML='<input aria-label="鎖定來源" readonly id="hex" value="'+hex(c)+'" style="border-left:18px solid '+hex(c)+'">'
+ let bar=row();bar.innerHTML='<input aria-label="鎖定來源" readonly id="hex" value="'+hex(c)+'" style="border-left:22px solid '+hex(c)+'">'
  $('hex').onclick=()=>$('hex').select()
  btn('複製',async()=>{try{await navigator.clipboard.writeText(hex(c));toast('已複製 '+hex(c))}catch{$('hex').focus();$('hex').select();toast('色碼已選取')}},bar,'outline')
  let maskBtn=btn('範圍',null,bar,'outline');maskBtn.id='mask'
@@ -982,13 +862,13 @@ function cropUI(p){
    refreshAngle();place();draw()
   },nRow)
  })
- hint('直接在畫布上拖動裁切框四角、邊緣或框內移動；雙擊任一參數名稱可重設數值。水平校正會自動微幅縮放避開黑邊。')
+ hint('在照片上拖動白框。水平校正會稍微放大照片，避免露出空角。')
  accSection('旋轉、翻轉與格線',true)
  let gRow=document.createElement('div');gRow.className='chip-row';curBox.append(gRow)
- btn('↺ 左轉 90°',()=>{remember();c.rot=((c.rot||0)+270)%360;place()},gRow)
- btn('↻ 右轉 90°',()=>{remember();c.rot=((c.rot||0)+90)%360;place()},gRow)
- btn('⇄ 水平翻轉',()=>{remember();c.flipH=!c.flipH;place();panel()},gRow,c.flipH?'active':'')
- btn('⇅ 垂直翻轉',()=>{remember();c.flipV=!c.flipV;place();panel()},gRow,c.flipV?'active':'')
+ btn('左轉 90°',()=>{remember();c.rot=((c.rot||0)+270)%360;place()},gRow)
+ btn('右轉 90°',()=>{remember();c.rot=((c.rot||0)+90)%360;place()},gRow)
+ btn('水平翻轉',()=>{remember();c.flipH=!c.flipH;place();panel()},gRow,c.flipH?'active':'')
+ btn('垂直翻轉',()=>{remember();c.flipV=!c.flipV;place();panel()},gRow,c.flipV?'active':'')
  btn('重設裁切',()=>{remember();p.crop=blank().crop;place();panel()},gRow)
  let t3=document.createElement('div');t3.className='sec-title';t3.textContent='構圖格線';curBox.append(t3)
  let grRow=document.createElement('div');grRow.className='chip-row';curBox.append(grRow)
@@ -1003,27 +883,27 @@ function makeShapeMask(type){
 }
 function maskUI(p){
  if(!Array.isArray(p.masks))p.masks=[]
- accSection('遮色片圖層',true)
+ accSection('新增調整範圍',true)
  let addRow=document.createElement('div');addRow.className='chip-row';curBox.append(addRow)
- ;[['linear','＋ 線性漸層'],['radial','＋ 徑向橢圓'],['rect','＋ 矩形遮罩']].forEach(([tp,lbl])=>{
+ ;[['linear','線性漸層'],['radial','橢圓'],['rect','矩形']].forEach(([tp,lbl])=>{
   btn(lbl,()=>{
-   if(p.masks.length>=8)return toast('最多疊加 8 個遮色片。')
+   if(p.masks.length>=8)return toast('最多 8 個範圍，請先移除一個。')
    remember();maskIndex=p.masks.push(makeShapeMask(tp))-1;place();panel();draw()
   },addRow)
  })
- if(!p.masks.length){hint('點上方按鈕新增遮色片，即可在畫布拖動控制點並對遮罩區域做獨立細調。');return}
+ if(!p.masks.length){hint('先選一種形狀，再到照片上拖動圓點決定範圍。');return}
  if(maskIndex<0||!p.masks[maskIndex])maskIndex=p.masks.length-1
  let m=p.masks[maskIndex]
  let listRow=document.createElement('div');listRow.className='chip-row';curBox.append(listRow)
  const typeName={linear:'線性',radial:'橢圓',rect:'矩形'}
  p.masks.forEach((it,i)=>btn((i+1)+'. '+typeName[it.type],()=>{maskIndex=i;place();panel()},listRow,i===maskIndex?'active':''))
  let actRow=document.createElement('div');actRow.className='chip-row';curBox.append(actRow)
- let showBtn=btn('按住顯示紅罩',null,actRow,'outline')
+ let showBtn=btn('按住看範圍',null,actRow,'outline')
  held(showBtn,v=>{maskShow=v?maskIndex:-1;draw()})
- btn(m.invert?'已反轉':'反轉遮罩',()=>{remember();m.invert=!m.invert;draw();panel()},actRow,m.invert?'active':'')
+ btn(m.invert?'已反轉':'反轉範圍',()=>{remember();m.invert=!m.invert;draw();panel()},actRow,m.invert?'active':'')
  btn('移除',()=>{remember();p.masks.splice(maskIndex,1);maskIndex=p.masks.length-1;maskShow=-1;place();panel();draw()},actRow)
  if(m.type!=='linear')slider('羽化',m,'feather',0,100)
- accSection('遮罩區域獨立細調',true)
+ accSection('範圍內的調整',true)
  slider('曝光 EV',m,'ev',-200,200)
  slider('對比',m,'contrast')
  slider('陰影',m,'shadow')
@@ -1031,34 +911,29 @@ function maskUI(p){
  slider('色溫',m,'temp')
  slider('色偏',m,'tint')
  slider('飽和度',m,'sat')
- hint('在畫布上拖動藍色圓點調整範圍；按住「顯示紅罩」檢視實際影響區。')
+ hint('在照片上拖動黃色圓點調整範圍。')
+}
+// Brightens until the lightest 0.5% sits just below white. Only an exposure value is set, so it can be undone or adjusted.
+function autoExposure(){
+ if(!ready||busy)return
+ const c=$('original'),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,n=new Uint32Array(256);let left=a.length/4*.005,i=255
+ for(let k=0;k<a.length;k+=4)n[Math.max(a[k],a[k+1],a[k+2])]++
+ while(i>1&&(left-=n[i])>0)i--
+ const lin=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4
+ remember();P().ev=clamp(Math.round(Math.log2(lin(.94)/lin(i/255))*100),-200,200);sync()
+ toast('曝光已設為 '+(P().ev/100).toFixed(2)+' EV，可以再微調')
 }
 function panel(){
+ plotHist();if(ws==='looks')return
  let prevScroll=root.scrollTop
  root.replaceChildren()
  let p=P()
  if(ws==='light'){
-  accSection('直方圖',true);graph('hist',512,120);plotHist()
   accSection('基本光線',true)
+  btn('自動曝光',autoExposure,curBox,'outline')
   slider('曝光 EV',p,'ev',-200,200);slider('亮度',p,'light');slider('對比',p,'contrast')
   slider('陰影',p,'shadow');slider('高光',p,'high');slider('去朦朧',p,'dehaze')
   accSection('色調曲線',false);curveUI(p)
-  accSection('拍攝資訊（EXIF）',!!currentExif)
-  let eg=document.createElement('div');eg.className='exif-grid';curBox.append(eg)
-  let exRows=currentExif?[
-   ['設備',currentExif.camera||'—'],
-   ['鏡頭',currentExif.lens||'—'],
-   ['參數',[currentExif.focal?currentExif.focal+'mm':'',currentExif.aperture?'f/'+currentExif.aperture:'',currentExif.shutter?fmtShutter(currentExif.shutter):'',currentExif.iso?'ISO '+currentExif.iso:''].filter(Boolean).join(' · ')||'—'],
-   ...(currentExif.date?[['日期',currentExif.date]]:[]),
-   ...(currentExif.software?[['軟體',currentExif.software]]:[]),
-   ...(currentExif.desc?[['註記',currentExif.desc]]:[]),
-   ...(dims?[['尺寸',dims.W+' × '+dims.H]]:[])
-  ]:[['狀態','未偵測到 EXIF 拍攝資訊（可顯示相機、鏡頭與膠片掃描資訊）']]
-  exRows.forEach(([k,v])=>{
-   let ke=document.createElement('div');ke.className='exif-k';ke.textContent=k
-   let ve=document.createElement('div');ve.className='exif-v';ve.textContent=v
-   eg.append(ke,ve)
-  })
  }else if(ws==='color'){
   accSection('白平衡與彩度',true)
   slider('色溫',p,'temp');slider('色偏',p,'tint');slider('飽和度',p,'sat')
@@ -1072,11 +947,17 @@ function panel(){
   slider('色相',p.hsl,3*color,-60,60);slider('飽和度',p.hsl,3*color+1);slider('明度',p.hsl,3*color+2)
   accSection('色彩分級（三色輪）',false);wheelUI(p)
  }else if(ws==='detail'){
+  accSection('降噪',true)
+  slider('亮度降噪',p,'nrL',0,100);slider('保留細節',p,'nrD',0,100,()=>{},1,50);slider('色彩降噪',p,'nrC',0,100)
+  hint('放大到 1:1 才看得準。亮度降噪去除顆粒，色彩降噪去除紅綠色斑。');btn('看 1:1',()=>actual(),curBox,'outline')
+  accSection('AI 降噪',true)
+  if(navigator.gpu){slider('AI 強度',p,'ai',0,100);hint('會先量這張照片的雜訊，建議從 50 開始。需要幾秒，全程在你的裝置上執行。'+(isMobile()?'手機會慢很多，也可能記憶體不足，建議先用上面的手動降噪。':''))}
+  else hint('這個瀏覽器不支援 AI 降噪。請用新版 Chrome 或 Edge，並直接開啟網頁檔或 https 網址。')
   accSection('質感與銳利',true)
   slider('清晰度',p,'clarity');slider('銳化',p,'sharpen',0,100)
-  accSection('暗角（Vignette）',true)
+  accSection('暗角',true)
   slider('暗角強度',p,'vignette');slider('暗角範圍',p,'vigMid',0,100,()=>{},1,50);slider('暗角羽化',p,'vigFeather',0,100,()=>{},1,60)
-  accSection('底片顆粒（Film Grain）',true)
+  accSection('底片顆粒',true)
   slider('顆粒強度',p,'grain',0,60);slider('顆粒粗細',p,'grainSize',0,100,()=>{},1,35);slider('粗糙度',p,'grainRough',0,100,()=>{},1,50)
  }else if(ws==='mask'){
   maskUI(p)
@@ -1085,112 +966,49 @@ function panel(){
  }
  root.scrollTop=prevScroll
 }
+
+const EXT={'image/jpeg':'jpg','image/png':'png','image/tiff':'tif'}
+const extOf=b=>EXT[b.type]||b.name?.split('.').pop()||'jpg'
+const FORMATS='<option value="tiff">TIFF，16 位元無損</option><option value="png">PNG，無損</option><option value="jpeg">JPG，最高品質</option>'
 all('.export').forEach(b=>b.onclick=()=>{
- if(!ready||busy)return toast(busy?'請先等候照片讀取或輸出完成。':'請重新選取照片。')
- dialog('<h2>匯出照片</h2><label>格式<select id="format"><option value="jpeg">JPG · 品質 96%</option><option value="png">PNG · 無損</option></select></label><label>尺寸<select id="resolution"><option value="0">完整尺寸 · '+dims.W+' × '+dims.H+'</option><option value="2560">長邊最多 2560 像素</option><option value="1440">長邊最多 1440 像素</option></select></label><label><input type="checkbox" id="withBar">另在下方加上五色色卡</label><p>8 位元 sRGB。大圖若遇記憶體不足，請自行選擇較小尺寸。</p><button id="go" class="primary">產生照片</button>')
+ if(!ready||busy)return toast(busy?'請先等目前的工作完成。':'請先開啟照片。')
+ dialog('<h2>匯出照片</h2><label>格式<select id="format">'+FORMATS+'</select></label><p id="fmtTip"></p><label>尺寸<select id="resolution"><option value="0">原始尺寸，'+dims.W+' × '+dims.H+'</option><option value="2560">長邊 2560</option><option value="1440">長邊 1440</option></select></label><label><input type="checkbox" id="withBar">在照片下方加上五色色卡</label><button id="go" class="primary">匯出</button>')
+ $('format').value=dims.format==='raw'?'tiff':dims.format
+ const tip=()=>{
+  const f=$('format').value
+  $('fmtTip').textContent=f==='tiff'?'保留 16 位元色階與'+dims.space+'色域，適合再進其他軟體。檔案較大。':f==='png'?(dims.bits===16?'16 位元':'8 位元')+'，像素不壓縮失真。':dims.format==='jpeg'?'沒有任何調整時，會直接給你原檔。有調整就必須重新編碼，會用最高品質。':'8 位元，會有極輕微的壓縮損失。'
+ }
+ $('format').onchange=tip;tip()
  $('go').onclick=()=>{
-  busy=true;closeModal();document.querySelector('main').inert=true;document.querySelector('header').inert=true;toast('準備輸出…',true)
-  exportImage({format:$('format').value,max:+$('resolution').value,withBar:$('withBar').checked,p:P()})
+  const save={format:$('format').value,max:+$('resolution').value,withBar:$('withBar').checked,p:P()}
+  busy=true;clearTimeout(detailTimer);closeModal();lock(true);toast('準備匯出…',true);worker.postMessage({save})
  }
 })
-function finish({blob,x,y}){
- unlock()
- $('toast').hidden=true
+function finish({blob,x,y,untouched}){
+ lock(false);$('toast').hidden=true
  if(savedURL)URL.revokeObjectURL(savedURL)
  savedURL=URL.createObjectURL(blob)
- let name=baseName+'-PhotoLab.'+(blob.type==='image/png'?'png':'jpg')
- dialog('<h2>照片已備妥</h2><p>'+x+' × '+y+'  ·  '+(blob.size/1048576).toFixed(2)+' MiB</p><a id="download" class="primary">下載照片</a><button id="share" class="outline" hidden>分享或儲存影像</button><p>可繼續編輯原圖。關閉此視窗不會自動儲存。</p>')
+ let name=baseName+(untouched?'.':'-PhotoLab.')+extOf(blob)
+ dialog('<h2>照片準備好了</h2><p>'+x+' × '+y+'，'+(blob.size/1048576).toFixed(1)+' MB</p>'+(untouched?'<p>你沒有做任何調整，所以這就是原檔，沒有重新壓縮。</p>':'')+'<a id="download" class="primary">下載照片</a><button id="share" class="outline" hidden>分享或儲存到相簿</button>')
  $('download').href=savedURL;$('download').download=name
  let data={files:[new File([blob],name,{type:blob.type})]}
  if(navigator.canShare?.(data)){$('share').hidden=false;$('share').onclick=()=>navigator.share(data).catch(()=>{})}
 }
 
-// Compatibility path for WebKit builds without worker OffscreenCanvas.
-let compat=false,bitmap=null,job=null,decoder=null
-function surface(x,y){
- const c=document.createElement('canvas');c.width=x;c.height=y
- const ctx=c.getContext('2d',{willReadFrequently:true})
- if(!ctx)throw Error('無法建立畫布。請改用縮小尺寸。')
- return ctx
-}
-function fitSize(x,y,max){
- let f=max?Math.min(1,max/Math.max(x,y)):1
- return [Math.max(1,Math.round(x*f)),Math.max(1,Math.round(y*f))]
-}
-function rasterPreview(file,max,exif=null){
- bitmap=file
- const W=file.width,H=file.height,[w,h]=fitSize(W,H,max),[tw,th]=fitSize(w,h,166)
- let ctx=surface(w,h),t=surface(tw,th)
- ctx.imageSmoothingQuality='high';ctx.drawImage(file,0,0,w,h);t.drawImage(ctx.canvas,0,0,tw,th)
- const small=ctx.getImageData(0,0,w,h).data,thumb=t.getImageData(0,0,tw,th).data
- ctx.canvas.width=t.canvas.width=1
- worker.postMessage({compat:true,W,H,w,h,tw,th,small,thumb,exif},[small.buffer,thumb.buffer])
-}
-function exportImage(opt){
- if(!compat)return worker.postMessage(opt)
- try{
-  const [x,y]=fitSize(dims.W,dims.H,opt.max)
-  let bh=opt.withBar?Math.max(1,Math.round(Math.min(x,y)*.12)):0
-  let ctx=surface(x,y+bh)
-  if(bitmap)ctx.drawImage(bitmap,0,0,x,y)
-  job={ctx,x,y,bh,i:0,format:opt.format}
-  worker.postMessage({begin:true,x,y,p:opt.p,withBar:opt.withBar})
- }catch(e){fail(e.message)}
-}
-function chunk(d){
- try{
-  let {ctx,x,y,bh,i,format}=job
-  if(d.colors)job.colors=d.colors
-  if(d.pixels){
-   ctx.putImageData(new ImageData(d.pixels,x,d.rows),0,i)
-   i=job.i+=d.rows
-   toast('輸出中 '+Math.round(100*i/y)+'%',true)
-  }
-  if(i<y){
-   let rows=Math.min(128,y-i),data=bitmap?ctx.getImageData(0,i,x,rows).data:null
-   worker.postMessage({slice:true,i,rows,data},data?[data.buffer]:[])
-  }else{
-   if(bh)job.colors.forEach((c,j)=>{ctx.fillStyle=hex(c);ctx.fillRect(Math.floor(j*x/5),y,Math.ceil(x/5)+1,bh)})
-   if(format==='jpeg'){ctx.globalCompositeOperation='destination-over';ctx.fillStyle='white';ctx.fillRect(0,0,x,y+bh)}
-   ctx.canvas.toBlob(blob=>{
-    ctx.canvas.width=1;job=null
-    if(blob?.size&&blob.type==='image/'+format)onResult({data:{blob,x,y:y+bh}})
-    else fail('編碼失敗，請改選縮小尺寸。')
-   },'image/'+format,.96)
-  }
- }catch(e){fail(e.message||'請改選縮小尺寸。')}
-}
-async function launch(file,raw){
- const max=matchMedia('(max-width:800px)').matches?900:1480
- bitmap?.close();bitmap=null
- if(raw){
-  decoder=new Worker(workerURL)
-  decoder.onerror=worker.onerror
-  decoder.onmessage=({data:d})=>{
-   if(d.status)return toast(d.status,true)
-   decoder.terminate();decoder=null
-   if(d.error)return fail(d.error)
-   worker.postMessage({decoded:true,...d,max},[d.full.buffer])
-  }
-  let payload=await file.arrayBuffer();decoder.postMessage({raw,file:payload,max},[payload])
- }else{
-  let [pic,exif]=await Promise.all([createImageBitmap(file,{imageOrientation:'from-image'}),parseImageExif(file)])
-  if(compat)rasterPreview(pic,max,exif)
-  else worker.postMessage({raw,file:pic,max,exif},[pic])
- }
-}
-
-// Pure-JS Stored ZIP builder (CRC32 + UTF-8 filenames, zero external dependencies).
+// Stored ZIP. Files stay as Blobs, so a set of large TIFFs never has to fit in memory at once.
 const crcTable=(()=>{let t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[i]=c>>>0}return t})()
-function crc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return (c^0xffffffff)>>>0}
+async function crcOf(blob){
+ let c=0xffffffff
+ for(let i=0;i<blob.size;i+=1<<24){let a=new Uint8Array(await blob.slice(i,i+(1<<24)).arrayBuffer());for(let k=0;k<a.length;k++)c=crcTable[(c^a[k])&255]^(c>>>8)}
+ return (c^0xffffffff)>>>0
+}
 function makeZip(entries){
  const enc=new TextEncoder(),parts=[],central=[];let offset=0
- for(let {name,data} of entries){
-  let nb=enc.encode(name),crc=crc32(data),len=data.length
-  let lh=new Uint8Array(30+nb.length),lv=new DataView(lh.buffer)
+ for(let {name,blob,crc} of entries){
+  let nb=enc.encode(name),len=blob.size,lh=new Uint8Array(30+nb.length),lv=new DataView(lh.buffer)
   lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true)
   lv.setUint32(14,crc,true);lv.setUint32(18,len,true);lv.setUint32(22,len,true);lv.setUint16(26,nb.length,true)
-  lh.set(nb,30);parts.push(lh,data)
+  lh.set(nb,30);parts.push(lh,blob)
   let cd=new Uint8Array(46+nb.length),cv=new DataView(cd.buffer)
   cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true)
   cv.setUint32(16,crc,true);cv.setUint32(20,len,true);cv.setUint32(24,len,true);cv.setUint16(28,nb.length,true);cv.setUint32(42,offset,true)
@@ -1201,9 +1019,8 @@ function makeZip(entries){
  ev.setUint32(12,cdSize,true);ev.setUint32(16,offset,true)
  return new Blob([...parts,...central,eocd],{type:'application/zip'})
 }
-
 // Batch photo processing queue (uses dedicated temporary Worker so current canvas stays untouched).
-let batchQueue=[],batchRunning=false,batchCancel=false,batchWorker=null,batchZipURL=null
+let batchQueue=[],batchRunning=false,batchCancel=false,batchJob=null,batchZips=[]
 function uniqueName(used,base,ext){
  let n=base+'-PhotoLab.'+ext,k=2
  while(used.has(n)){n=base+'-PhotoLab('+k+').'+ext;k++}
@@ -1212,10 +1029,10 @@ function uniqueName(used,base,ext){
 function renderBatchList(){
  let box=$('bList');if(!box)return
  box.replaceChildren()
- if(!batchQueue.length){box.innerHTML='<p style="padding:10px;margin:0;text-align:center">尚未加入照片，請點上方「加入照片」或直接拖入多張檔案。</p>';return}
+ if(!batchQueue.length){box.innerHTML='<p>還沒有照片，請按「加入照片」。</p>';return}
  batchQueue.forEach((it,idx)=>{
   let row=document.createElement('div');row.className='batch-item'
-  let nm=document.createElement('span');nm.className='batch-name';nm.textContent=it.file.name+(it.label?'  ['+it.label+']':'');nm.title=it.file.name
+  let nm=document.createElement('span');nm.className='batch-name';nm.textContent=it.file.name+(it.label&&it.label!=='原色'?'（'+it.label+'）':'');nm.title=it.file.name
   let st=document.createElement('span');st.className='batch-st'+(it.st==='ok'?' ok':it.st==='err'?' err':it.st==='run'?' run':'')
   st.textContent=it.msg||'等待中'
   row.append(nm,st)
@@ -1242,24 +1059,23 @@ function openBatch(initialFiles=[]){
  }else if(hasRealRoll){
   batchQueue=roll.map(it=>({file:it.file,st:'wait',msg:'等待中',customP:copy(it.state.p),label:it.state.name}))
  }
- dialog('<h2>批量處理與匯出</h2>'+
-  '<div class="batch-meta"><span>目前畫面：<strong id="bRecipe"></strong></span><span><span id="bCount"></span></span></div>'+
-  '<div class="batch-actions" style="margin-top:0"><button id="bAdd" class="outline">加入多張照片</button><button id="bToRoll" class="outline">載入膠片列逐張細調</button><button id="bClear" class="outline" style="flex:0 0 60px">清空</button></div>'+
+ dialog('<h2>批量處理</h2><p><span id="bCount"></span>，目前畫面使用「<strong id="bRecipe"></strong>」</p>'+
+  '<div class="batch-actions"><button id="bAdd" class="outline">加入照片</button><button id="bToRoll" class="outline">逐張調整</button><button id="bClear" class="outline">清空</button></div>'+
   '<div id="bList" class="batch-list"></div>'+
-  '<label style="font-size:12px;color:var(--sub)">參數套用方式<select id="bParamMode"><option value="perPhoto">每張使用各自的獨立參數（含各自裁切與遮罩）</option><option value="currentAll">全部統一套用目前畫面配方（不含裁切與遮罩）</option></select></label>'+
-  '<div class="batch-grid"><label>格式<select id="bFormat"><option value="jpeg">JPG · 品質 96%</option><option value="png">PNG · 無損</option></select></label>'+
-  '<label>尺寸<select id="bRes"><option value="0">完整尺寸</option><option value="2560">長邊 ≤ 2560</option><option value="1440">長邊 ≤ 1440</option></select></label></div>'+
-  '<label style="font-size:12px;color:var(--sub)">匯出方式<select id="bMode"><option value="zip">打包成單一 ZIP 一次下載（推薦）</option><option value="each">逐張自動下載</option></select></label>'+
-  '<label><input type="checkbox" id="bBar">另在下方加上五色色卡</label>'+
-  '<div id="bProgWrap" hidden><div class="bprog"><div id="bBarFill"></div></div><p id="bStatus" style="margin:4px 0 8px"></p></div>'+
-  '<div id="bDone" hidden></div>'+
-  '<div class="batch-actions"><button id="bStart" class="primary">開始批量處理</button><button id="bStop" class="outline" hidden>取消</button></div>')
+  '<label>套用哪些調整<select id="bParamMode"><option value="perPhoto">每張用自己的調整</option><option value="currentAll">全部用目前畫面的調整，不含裁切與局部</option></select></label>'+
+  '<div class="batch-grid"><label>格式<select id="bFormat"><option value="auto">自動保留最高畫質</option>'+FORMATS+'</select></label>'+
+  '<label>尺寸<select id="bRes"><option value="0">原始尺寸</option><option value="2560">長邊 2560</option><option value="1440">長邊 1440</option></select></label></div>'+
+  '<p>自動：RAW 存成 16 位元 TIFF，其他沿用原格式，沒調整的直接給原檔。</p>'+
+  '<label>下載方式<select id="bMode"><option value="zip">打包成 ZIP</option><option value="each">逐張下載</option></select></label>'+
+  '<label><input type="checkbox" id="bBar">在照片下方加上五色色卡</label>'+
+  '<div id="bProgWrap" hidden><div class="bprog"><div id="bBarFill"></div></div><p id="bStatus"></p></div><div id="bDone" hidden></div>'+
+  '<div class="batch-actions"><button id="bStart" class="primary">開始處理</button><button id="bStop" class="outline" hidden>取消</button></div>')
  $('bRecipe').textContent=state.name
  $('bAdd').onclick=()=>{batchAppendMode=false;$('batchFiles').click()}
  $('bToRoll').onclick=()=>{let fs=batchQueue.map(x=>x.file);closeModal();addFilesToRoll(fs,false)}
  $('bClear').onclick=()=>{batchQueue=[];renderBatchList();updateBatchButtons()}
  $('bStart').onclick=()=>runBatch()
- $('bStop').onclick=()=>{batchCancel=true;batchWorker?.terminate();batchWorker=null;if($('bStatus'))$('bStatus').textContent='正在取消…'}
+ $('bStop').onclick=()=>{batchCancel=true;batchJob?.stop();if($('bStatus'))$('bStatus').textContent='正在取消…'}
  renderBatchList();updateBatchButtons()
 }
 $('batchFiles').onchange=e=>{
@@ -1270,88 +1086,28 @@ $('batchFiles').onchange=e=>{
  else{batchQueue.push(...fs.map(f=>({file:f,st:'wait',msg:'等待中',customP:null,label:''})));renderBatchList();updateBatchButtons()}
 }
 all('.batchBtn').forEach(b=>b.onclick=()=>{saveCurrentToRoll();openBatch()})
-$('modal').addEventListener('close',()=>{if(batchRunning){batchCancel=true;batchWorker?.terminate();batchWorker=null;batchRunning=false}})
+$('modal').addEventListener('close',()=>{if(batchRunning){batchCancel=true;batchJob?.stop();batchRunning=false}})
+
 function processOneBatchFile(file,opt,onProgress){
  return new Promise(async(resolve,reject)=>{
-  let w=null,dec=null,bmp=null
-  const cleanup=()=>{w?.terminate();dec?.terminate();bmp?.close();w=dec=bmp=null}
+  let job;const end=(f,x)=>{job?.stop();batchJob=null;f(x)}
   try{
-   let raw=await validate(file)
-   if(batchCancel)return reject(Error('已取消'))
-   w=new Worker(workerURL);batchWorker=w
-   let isCompat=false,dimsB=null,compatJob=null
-   w.onerror=e=>{cleanup();reject(Error(e.message||'背景處理異常'))}
-   w.onmessage=async({data:d})=>{
-    try{
-     if(batchCancel){cleanup();return reject(Error('已取消'))}
-     if(d.error){cleanup();return reject(Error(d.error))}
-     if('compat' in d){
-      isCompat=d.compat
-      if(raw){
-       onProgress('解碼 RAW 感光資料…')
-       dec=new Worker(workerURL)
-       dec.onerror=e=>{cleanup();reject(Error(e.message||'RAW 解碼失敗'))}
-       dec.onmessage=({data:rd})=>{
-        if(rd.status)return onProgress(rd.status)
-        dec?.terminate();dec=null
-        if(rd.error){cleanup();return reject(Error(rd.error))}
-        w.postMessage({decoded:true,...rd,max:900},[rd.full.buffer])
-       }
-       let buf=await file.arrayBuffer();dec.postMessage({raw:true,file:buf,max:900},[buf])
-      }else{
-       bmp=await createImageBitmap(file,{imageOrientation:'from-image'})
-       if(isCompat){
-        const W=bmp.width,H=bmp.height,[sw,sh]=fitSize(W,H,900),[tw,th]=fitSize(sw,sh,166)
-        let c1=surface(sw,sh),c2=surface(tw,th)
-        c1.imageSmoothingQuality='high';c1.drawImage(bmp,0,0,sw,sh);c2.drawImage(c1.canvas,0,0,tw,th)
-        let small=c1.getImageData(0,0,sw,sh).data,thumb=c2.getImageData(0,0,tw,th).data
-        c1.canvas.width=c2.canvas.width=1
-        w.postMessage({compat:true,W,H,w:sw,h:sh,tw,th,small,thumb},[small.buffer,thumb.buffer])
-       }else{
-        w.postMessage({raw:false,file:bmp,max:900},[bmp]);bmp=null
-       }
-      }
-     }else if(d.ready){
-      dimsB=d
-      if(!isCompat){
-       w.postMessage({p:opt.p,max:opt.max,format:opt.format,withBar:opt.withBar})
-      }else{
-       const [x,y]=fitSize(d.W,d.H,opt.max),bh=opt.withBar?Math.max(1,Math.round(Math.min(x,y)*.12)):0
-       let ctx=surface(x,y+bh);if(bmp)ctx.drawImage(bmp,0,0,x,y)
-       compatJob={ctx,x,y,bh,i:0,colors:[]}
-       w.postMessage({begin:true,x,y,p:opt.p,withBar:opt.withBar})
-      }
-     }else if(d.portion&&compatJob){
-      let j=compatJob
-      if(d.colors)j.colors=d.colors
-      if(d.pixels){j.ctx.putImageData(new ImageData(d.pixels,j.x,d.rows),0,j.i);j.i+=d.rows;onProgress('輸出 '+Math.round(100*j.i/j.y)+'%')}
-      if(j.i<j.y){
-       let rows=Math.min(128,j.y-j.i),data=bmp?j.ctx.getImageData(0,j.i,j.x,rows).data:null
-       w.postMessage({slice:true,i:j.i,rows,data},data?[data.buffer]:[])
-      }else{
-       if(j.bh)j.colors.forEach((c,idx)=>{j.ctx.fillStyle=hex(c);j.ctx.fillRect(Math.floor(idx*j.x/5),j.y,Math.ceil(j.x/5)+1,j.bh)})
-       if(opt.format==='jpeg'){j.ctx.globalCompositeOperation='destination-over';j.ctx.fillStyle='white';j.ctx.fillRect(0,0,j.x,j.y+j.bh)}
-       j.ctx.canvas.toBlob(blob=>{
-        j.ctx.canvas.width=1;cleanup()
-        if(blob?.size)resolve(blob);else reject(Error('編碼失敗'))
-       },'image/'+opt.format,.96)
-      }
-     }else if(d.status){
-      onProgress(d.status)
-     }else if(d.blob){
-      cleanup();resolve(d.blob)
-     }
-    }catch(err){cleanup();reject(err)}
-   }
-   w.postMessage({probe:true})
-  }catch(err){cleanup();reject(err)}
+   const raw=await validate(file);if(batchCancel)throw Error('已取消')
+   job=openInWorker(file,raw,900,({data:d})=>{
+    if(d.error)end(reject,Error(d.error))
+    else if(d.status)onProgress(d.status)
+    else if(d.ready)job.w.postMessage({save:{p:opt.p,max:opt.max,format:opt.format,withBar:opt.withBar}})
+    else if(d.blob)end(resolve,d.blob)
+   },m=>end(reject,Error(m)),onProgress)
+   batchJob={stop(){end(reject,Error('已取消'))}}
+  }catch(e){end(reject,e)}
  })
 }
 async function runBatch(){
  if(!batchQueue.length||batchRunning)return
  batchRunning=true;batchCancel=false
  const opt={format:$('bFormat').value,max:+$('bRes').value,withBar:$('bBar').checked,mode:$('bMode').value,paramMode:$('bParamMode').value,p:copyColorRecipe().p}
- const ext=opt.format==='png'?'png':'jpg',used=new Set(),entries=[]
+ const used=new Set(),entries=[]
  let ok=0,err=0
  $('bProgWrap').hidden=false;$('bDone').hidden=true;$('bStop').hidden=false
  updateBatchButtons()
@@ -1364,33 +1120,35 @@ async function runBatch(){
   try{
    let itemP=(opt.paramMode==='perPhoto'&&it.customP)?it.customP:opt.p
    let blob=await processOneBatchFile(it.file,{...opt,p:itemP},s=>{if($('bStatus'))$('bStatus').textContent='('+(i+1)+'/'+batchQueue.length+') '+it.file.name+' · '+s})
-   let outName=uniqueName(used,it.file.name.replace(/\.[^.]*$/,''),ext)
+   let outName=uniqueName(used,it.file.name.replace(/\.[^.]*$/,''),extOf(blob))
    if(opt.mode==='zip'){
-    entries.push({name:outName,data:new Uint8Array(await blob.arrayBuffer())})
+    entries.push({name:outName,blob,crc:await crcOf(blob)})
    }else{
     let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=outName;a.click()
     setTimeout(()=>URL.revokeObjectURL(u),4000)
    }
    it.st='ok';it.msg='完成';ok++
   }catch(e){
-   it.st='err';it.msg=batchCancel?'已取消':'失敗';err++
+   it.st='err';it.msg=batchCancel?'已取消':'失敗：'+e.message;err++
    if(batchCancel)break
   }
   renderBatchList()
  }
- batchRunning=false;batchWorker=null;$('bStop').hidden=true
+ batchRunning=false;$('bStop').hidden=true
  $('bBarFill').style.width=batchCancel?'0%':'100%'
- $('bStatus').textContent=(batchCancel?'已取消 · ':'批量完成 · ')+'成功 '+ok+' 張'+(err?'，失敗／略過 '+err+' 張':'')
+ $('bStatus').textContent=(batchCancel?'已取消，':'處理完成，')+'成功 '+ok+' 張'+(err?'，失敗 '+err+' 張':'')
+ batchZips.forEach(u=>URL.revokeObjectURL(u));batchZips=[]
  if(opt.mode==='zip'&&entries.length){
-  if(batchZipURL)URL.revokeObjectURL(batchZipURL)
-  let zipBlob=makeZip(entries);batchZipURL=URL.createObjectURL(zipBlob)
-  let ts=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')
-  let zipName='PhotoLab-Batch-'+ts+'.zip'
-  $('bDone').hidden=false
-  $('bDone').innerHTML='<div class="batch-actions"><a id="bDl" class="primary">下載 ZIP（'+entries.length+' 張 · '+(zipBlob.size/1048576).toFixed(2)+' MiB）</a><button id="bShare" class="outline" hidden>分享</button></div>'
-  $('bDl').href=batchZipURL;$('bDl').download=zipName
-  let shareData={files:[new File([zipBlob],zipName,{type:'application/zip'})]}
-  if(navigator.canShare?.(shareData)){$('bShare').hidden=false;$('bShare').onclick=()=>navigator.share(shareData).catch(()=>{})}
+  const groups=[[]];let total=0
+  for(let e of entries){if(total&&total+e.blob.size>3.8e9){groups.push([]);total=0}groups.at(-1).push(e);total+=e.blob.size}
+  $('bDone').hidden=false;$('bDone').replaceChildren()
+  const ts=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')
+  groups.forEach((g,i)=>{
+   const z=makeZip(g),u=URL.createObjectURL(z),l=document.createElement('a'),row=document.createElement('div');batchZips.push(u)
+   l.className='primary bDl';l.href=u;l.download='PhotoLab-'+ts+(groups.length>1?'-'+(i+1):'')+'.zip';l.textContent='下載 ZIP'+(groups.length>1?' '+(i+1)+'/'+groups.length:'')+'（'+g.length+' 張，'+(z.size/1048576).toFixed(1)+' MB）'
+   row.className='batch-actions';row.append(l);$('bDone').append(row)
+  })
  }
  updateBatchButtons()
 }
+setWorkspace("looks")

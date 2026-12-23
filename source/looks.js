@@ -1,7 +1,7 @@
 function blank(){
  return {
   mix:100,ev:0,light:0,contrast:0,temp:0,tint:0,shadow:0,high:0,sat:0,
-  dehaze:0,clarity:0,sharpen:0,
+  dehaze:0,clarity:0,sharpen:0,nrL:0,nrD:50,nrC:0,ai:0,
   vignette:0,vigMid:50,vigFeather:60,
   grain:0,grainSize:35,grainRough:50,
   crop:{x:0,y:0,w:1,h:1,angle:0,rot:0,flipH:false,flipV:false,ratio:'free'},
