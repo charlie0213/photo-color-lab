@@ -1,6 +1,6 @@
 // Spreads noise reduction and export over several CPU cores. Every caller falls back to doing the work itself.
 let helpers=null
-function crew(most=4){
+function crew(most=6){
  if(helpers)return helpers
  const cores=(navigator.hardwareConcurrency||4)-1,n=Math.min(navigator.deviceMemory<=3?2:most,cores);helpers=[]
  if(n>1&&typeof Worker==='function')try{

@@ -2,8 +2,11 @@
 // Thresholds follow noise measured in this photo, per brightness and per scale.
 const NR_PAD=64,NR_LEVELS=5,NR_BINS=8,NR_FLOOR=[.002,.0012,.0008,.0005,.0004]
 const mirror=(i,n)=>{if(n===1)return 0;let p=2*n-2;i=((i%p)+p)%p;return i<n?i:p-i}
-function smooth(src,w,h,step){
- const t=new Float32Array(w*h),o=new Float32Array(w*h),s2=step*2,lo=Math.min(s2,w),hi=Math.max(lo,w-s2)
+// One work buffer, reused: fetching fresh memory for every step costs more than the arithmetic.
+let spare=null
+const scratch=n=>spare?.length===n?spare:spare=new Float32Array(n)
+function smooth(src,w,h,step,o=new Float32Array(w*h)){
+ const t=scratch(w*h),s2=step*2,lo=Math.min(s2,w),hi=Math.max(lo,w-s2)
  for(let y=0;y<h;y++){
   const k=y*w,edge=x=>{t[k+x]=.375*src[k+x]+.25*(src[k+mirror(x-step,w)]+src[k+mirror(x+step,w)])+.0625*(src[k+mirror(x-s2,w)]+src[k+mirror(x+s2,w)])}
   for(let x=0;x<lo;x++)edge(x)
@@ -62,9 +65,9 @@ function brightness(Y,w,h){
  return o
 }
 function shrink(p,w,h,sigma,gains,idx){
- const out=new Float32Array(p.length);p=p.slice()
+ const out=new Float32Array(p.length);p=p.slice();let next=new Float32Array(p.length)
  for(let l=0;l<gains.length;l++){
-  const q=smooth(p,w,h,1<<l),st=1<<l,T2=Float64Array.from(sigma[l],s=>{const t=gains[l]*s;return t*t})
+  const q=smooth(p,w,h,1<<l,next),st=1<<l,T2=Float64Array.from(sigma[l],s=>{const t=gains[l]*s;return t*t})
   for(let i=0;i<p.length;i++)p[i]-=q[i]
   for(let y=0,i=0;y<h;y++){
    const u=y<st?0:-st*w,v=y>=h-st?0:st*w
@@ -76,7 +79,7 @@ function shrink(p,w,h,sigma,gains,idx){
     d2=Math.min(d2,n*.25);if(d2>t2){const r=t2/d2;out[i]+=d*(1-r*r*r)}
    }
   }
-  p=q
+  next=p;p=q
  }
  for(let i=0;i<p.length;i++)out[i]+=p[i]
  return out

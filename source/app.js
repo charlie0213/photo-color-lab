@@ -30,7 +30,7 @@ let mine=read('mine'),stars=read('stars'),cat='全部',state={p:blank(),name:'�
 let roll=[],rollIndex=-1,pendingRollItem=null,copiedRecipe=null,currentExif=null,batchAppendMode=false,rollIdSeq=1
 let worker,ready=false,busy=false,seq=0,pending=false,drawing=false,ws='looks',localIndex=-1,maskIndex=-1,maskShow=-1,clipWarn=false,gridMode=0,histogram,colors=[],mask=false
 let dims,baseName,zoom=1,dx=0,dy=0,split=false,pos=.5,press=false,toastTimer,demo,loadTimer,screenSpace='srgb',reader=null,frameBox={left:0,top:0,w:1,h:1}
-const area=$('viewport'),isMobile=()=>matchMedia('(max-width:900px)').matches
+const area=$('viewport'),sideways=matchMedia('(min-width:560px) and (max-height:500px) and (orientation:landscape)'),isMobile=()=>sideways.matches||matchMedia('(max-width:900px)').matches
 const p3Screen=(()=>{try{return document.createElement('canvas').getContext('2d',{colorSpace:'display-p3'}).getContextAttributes().colorSpace==='display-p3'}catch{return false}})()
 function normalizeP(raw){
  let b=blank(),r=copy(raw||{})
@@ -623,6 +623,8 @@ $('clipBtn').onclick=()=>{
  draw()
 }
 new ResizeObserver(place).observe(area)
+ // Turning the phone changes the direction the looks scroll in, so bring the chosen one back into view.
+ sideways.addEventListener('change',()=>requestAnimationFrame(()=>document.querySelector('.look.active')?.scrollIntoView({block:'nearest',inline:'nearest'})))
 // Zoom around a point of the stage; the limit is 8 screen pixels per photo pixel.
 function scale(z,ax=area.clientWidth/2,ay=area.clientHeight/2){
  z=clamp(z,1,Math.max(1,8/(V.fit*dpr())));let f=z/zoom,ox=ax-area.clientWidth/2,oy=ay-area.clientHeight/2
@@ -981,18 +983,35 @@ all('.export').forEach(b=>b.onclick=()=>{
  $('format').onchange=tip;tip()
  $('go').onclick=()=>{
   const save={format:$('format').value,max:+$('resolution').value,withBar:$('withBar').checked,p:P()}
-  busy=true;clearTimeout(detailTimer);closeModal();lock(true);toast('準備匯出…',true);worker.postMessage({save})
+  busy=true;clearTimeout(detailTimer);closeModal();lock(true);toast('準備匯出…',true);saveStart=performance.now();worker.postMessage({save})
  }
 })
+let saveStart=0
+// On iPhone and iPad a download link opens a file page instead of saving. Only the share sheet can put pictures into Photos.
+const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+const canSend=files=>!!navigator.canShare?.({files})
+async function send(files){
+ try{await navigator.share({files});return true}catch{return false}
+}
 function finish({blob,x,y,untouched}){
  lock(false);$('toast').hidden=true
  if(savedURL)URL.revokeObjectURL(savedURL)
  savedURL=URL.createObjectURL(blob)
  let name=baseName+(untouched?'.':'-PhotoLab.')+extOf(blob)
- dialog('<h2>照片準備好了</h2><p>'+x+' × '+y+'，'+(blob.size/1048576).toFixed(1)+' MB</p>'+(untouched?'<p>你沒有做任何調整，所以這就是原檔，沒有重新壓縮。</p>':'')+'<a id="download" class="primary">下載照片</a><button id="share" class="outline" hidden>分享或儲存到相簿</button>')
- $('download').href=savedURL;$('download').download=name
- let data={files:[new File([blob],name,{type:blob.type})]}
- if(navigator.canShare?.(data)){$('share').hidden=false;$('share').onclick=()=>navigator.share(data).catch(()=>{})}
+ dialog('<h2>照片準備好了</h2><p>'+x+' × '+y+'，'+(blob.size/1048576).toFixed(1)+' MB，花了 '+((performance.now()-saveStart)/1000).toFixed(1)+' 秒</p>'+(untouched?'<p>你沒有做任何調整，所以這就是原檔，沒有重新壓縮。</p>':'')+'<div id="keep"></div>')
+ const files=[new File([blob],name,{type:blob.type})],sendable=canSend(files),box=$('keep')
+ if(apple&&sendable){
+  box.innerHTML='<button id="share" class="primary">存到相簿</button><p>在跳出的選單點「儲存影像」，就會進到「照片」。</p>'
+  const go=async()=>{if(await send(files))closeModal()};$('share').onclick=go
+  // Safari allows this only shortly after a tap, so slow exports still need the button.
+  if(navigator.userActivation?.isActive)go()
+ }else if(apple&&/jpeg|png/.test(blob.type)){
+  box.innerHTML='<p>長按下面的照片，選「加入照片」或「儲存到照片」。</p><img id="holdSave" alt="匯出的照片">';$('holdSave').src=savedURL
+ }else{
+  box.innerHTML='<a id="download" class="primary">下載照片</a><button id="share" class="outline" hidden>分享</button>'
+  $('download').href=savedURL;$('download').download=name
+  if(sendable){$('share').hidden=false;$('share').onclick=()=>send(files)}
+ }
 }
 
 // Stored ZIP. Files stay as Blobs, so a set of large TIFFs never has to fit in memory at once.
@@ -1066,7 +1085,7 @@ function openBatch(initialFiles=[]){
   '<div class="batch-grid"><label>格式<select id="bFormat"><option value="auto">自動保留最高畫質</option>'+FORMATS+'</select></label>'+
   '<label>尺寸<select id="bRes"><option value="0">原始尺寸</option><option value="2560">長邊 2560</option><option value="1440">長邊 1440</option></select></label></div>'+
   '<p>自動：RAW 存成 16 位元 TIFF，其他沿用原格式，沒調整的直接給原檔。</p>'+
-  '<label>下載方式<select id="bMode"><option value="zip">打包成 ZIP</option><option value="each">逐張下載</option></select></label>'+
+  '<label>下載方式<select id="bMode">'+(apple&&canSend([new File(['x'],'x.jpg',{type:'image/jpeg'})])?'<option value="album">存到相簿</option><option value="zip">打包成 ZIP</option>':'<option value="zip">打包成 ZIP</option>'+(apple?'':'<option value="each">逐張下載</option>'))+'</select></label>'+
   '<label><input type="checkbox" id="bBar">在照片下方加上五色色卡</label>'+
   '<div id="bProgWrap" hidden><div class="bprog"><div id="bBarFill"></div></div><p id="bStatus"></p></div><div id="bDone" hidden></div>'+
   '<div class="batch-actions"><button id="bStart" class="primary">開始處理</button><button id="bStop" class="outline" hidden>取消</button></div>')
@@ -1123,7 +1142,8 @@ async function runBatch(){
    let outName=uniqueName(used,it.file.name.replace(/\.[^.]*$/,''),extOf(blob))
    if(opt.mode==='zip'){
     entries.push({name:outName,blob,crc:await crcOf(blob)})
-   }else{
+   }else if(opt.mode==='album')entries.push(new File([blob],outName,{type:blob.type}))
+   else{
     let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=outName;a.click()
     setTimeout(()=>URL.revokeObjectURL(u),4000)
    }
@@ -1138,6 +1158,14 @@ async function runBatch(){
  $('bBarFill').style.width=batchCancel?'0%':'100%'
  $('bStatus').textContent=(batchCancel?'已取消，':'處理完成，')+'成功 '+ok+' 張'+(err?'，失敗 '+err+' 張':'')
  batchZips.forEach(u=>URL.revokeObjectURL(u));batchZips=[]
+ if(opt.mode==='album'&&entries.length){
+  const N=20,parts=Math.ceil(entries.length/N);$('bDone').hidden=false;$('bDone').replaceChildren()
+  for(let i=0;i<parts;i++){
+   const files=entries.slice(i*N,i*N+N),row=document.createElement('div');row.className='batch-actions';$('bDone').append(row)
+   const b=btn('存到相簿（'+files.length+' 張）'+(parts>1?' '+(i+1)+'/'+parts:''),async()=>{if(await send(files))b.classList.replace('primary','outline')},row,'primary bSend')
+  }
+  const tip=document.createElement('p');tip.textContent='在跳出的選單點「儲存影像」，就會全部進到「照片」。';$('bDone').append(tip)
+ }
  if(opt.mode==='zip'&&entries.length){
   const groups=[[]];let total=0
   for(let e of entries){if(total&&total+e.blob.size>3.8e9){groups.push([]);total=0}groups.at(-1).push(e);total+=e.blob.size}

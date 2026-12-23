@@ -1,8 +1,10 @@
 // Shared renderer. Input is interleaved 16-bit, 8-bit or 0..1 float samples; extra.ch gives the channel count.
 // extra.float returns unrounded 0..255 values so export rounds only once, at its own bit depth.
 const clamp=(x,m=0,M=1)=>Math.max(m,Math.min(M,x))
+// Same results as x%360 and x%2 for the ranges used here, many times faster than a floating-point remainder.
+const turn360=x=>{if(x<0)return x%360;while(x>=360)x-=360;return x},even=a=>a<2?a:a<4?a-2:a<6?a-4:a%2
 function hue(r,g,b,max,d){
- return !d?0:((max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360
+ return !d?0:turn360((max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d)*60+360)
 }
 function spline(values,x){
  let i=Math.min(3,Math.floor(x*4)),t=x*4-i,a=values[i],b=values[i+1],d=b-a
@@ -83,16 +85,23 @@ function render(src,p,width,offset=0,mask=false,extra=null){
  const vig=p.vignette||0,vigMid=clamp((p.vigMid??50)/100,.05,1),vigF=clamp((p.vigFeather??60)/100,.05,1)
  const grainAmt=p.grain||0,grainScale=Math.max(1,1+((p.grainSize??35)/100)*2.8),grainRough=(p.grainRough??50)/100
  const temp=(p.temp||0)*.0023,tint=(p.tint||0)*.0016,dhSat=dehaze*.22
+ // Everything up to the masks depends on the colour alone. 8-bit photos repeat colours a lot, so finished ones are kept.
+ const memo=!raw&&!unit&&!mask&&totalPx>20000,keys=memo?new Int32Array(65536).fill(-1):null,known=memo?new Float64Array(196608):null
+ const nLocals=locals.length,where=hasMasks||vig||grainAmt
  for(let n=0,o=0,px=0;n<src.length;n+=step,o+=4,px++){
+  let r,g,b,wt=0,slot=0,key=0
+  if(memo){key=src[n]<<16|src[n+1]<<8|src[n+2];slot=Math.imul(key,-1640531527)>>>16}
+  if(memo&&keys[slot]===key){slot*=3;r=known[slot];g=known[slot+1];b=known[slot+2]}
+  else{
   let R=src[n]*f,G=src[n+1]*f,B=src[n+2]*f
-  let r=R*(1+temp+tint*.5),g=G*(1-tint),b=B*(1-temp+tint*.5)
+  r=R*(1+temp+tint*.5);g=G*(1-tint);b=B*(1-temp+tint*.5)
   let mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,y=.2126*r+.7152*g+.0722*b
   let u=clamp(y)*4096,j=Math.min(4095,u|0),Y=lut[j]+(lut[j+1]-lut[j])*(u-j)
   let h=hue(r,g,b,mx,d),i=Math.round(h)*3
   let k=clamp(d*12),s=1+((p.sat||0)+dhSat+bands[i+1]*k)*.01
   Y+=bands[i+2]*.007*k*(1-Math.abs(2*y-1))
-  let a=(h+bands[i]*k+360)%360/60,ch=d*Math.max(0,s)*(1+clamp((Y-y)/(y+.08),-.65,.45)*.76)
-  let v=ch*(1-Math.abs(a%2-1))
+  let a=turn360(h+bands[i]*k+360)/60,ch=d*Math.max(0,s)*(1+clamp((Y-y)/(y+.08),-.65,.45)*.76)
+  let v=ch*(1-Math.abs(even(a)-1))
   r=a<1||a>=5?ch:a<2||a>=4?v:0
   g=a<1?v:a<3?ch:a<4?v:0
   b=a<2?0:a<3?v:a<5?ch:v
@@ -120,15 +129,15 @@ function render(src,p,width,offset=0,mask=false,extra=null){
    r=center+(r-center)*scale;g=center+(g-center)*scale;b=center+(b-center)*scale
   }
   r=clamp(r);g=clamp(g);b=clamp(b)
-  let wt=0
-  for(let l of locals){
+  for(let q=0;q<nLocals;q++){
+    const l=locals[q]
     let m=Math.max(r,g,b),c=m-Math.min(r,g,b),H=hue(r,g,b,m,c),L=.2126*r+.7152*g+.0722*b
     let dh=Math.abs(H-l.h0),neutral=l.c<.075
     let D=((L-l.y)/(.075+l.k*.52))**2+((c-l.c)/(neutral?.035+l.k*.105:.12+l.k*.58))**2
     if(!neutral) D+=(Math.min(dh,360-dh)/(7+l.k*62))**2
     wt=Math.exp(-1.55*D)*(neutral?1:clamp((c-.025)/.055))
     if(wt<.0001||!(l.h||l.s||l.l||l.power)) continue
-    let A=(H+l.h*wt+360)%360/60,C=c*(1+l.s*.01*wt),V=C*(1-Math.abs(A%2-1))
+    let A=turn360(H+l.h*wt+360)/60,C=c*(1+l.s*.01*wt),V=C*(1-Math.abs(even(A)-1))
     r=A<1||A>=5?C:A<2||A>=4?V:0;g=A<1?V:A<3?C:A<4?V:0;b=A<2?0:A<3?V:A<5?C:V
     let b0=L+l.l*.004*wt-(r*.2126+g*.7152+b*.0722)
     r=clamp(r+b0);g=clamp(g+b0);b=clamp(b+b0)
@@ -140,8 +149,10 @@ function render(src,p,width,offset=0,mask=false,extra=null){
      b+=amt*(clamp(l.target[2]+offset0)-b)
     }
   }
-  let col=col0+px%width,gy=row0+(px/width|0)
-  let nx=(col+.5)/totalW,ny=(gy+.5)/totalH
+  if(memo){keys[slot]=key;slot*=3;known[slot]=r;known[slot+1]=g;known[slot+2]=b}
+  }
+  let col=0,gy=0,nx=0,ny=0
+  if(where){col=col0+px%width;gy=row0+(px/width|0);nx=(col+.5)/totalW;ny=(gy+.5)/totalH}
   // Shape Masks (Linear / Radial / Rect) with independent local adjustments
   let showAlpha=0
   if(hasMasks){
@@ -172,7 +183,7 @@ function render(src,p,width,offset=0,mask=false,extra=null){
   }
   // Vignette
   if(vig){
-   let dist=Math.hypot((nx-.5)*2,(ny-.5)*2)
+   let ax=(nx-.5)*2,ay=(ny-.5)*2,dist=Math.sqrt(ax*ax+ay*ay)
    let vf=smoothstep(vigMid*.85,vigMid*.85+vigF*1.25,dist)
    let vm=1+vf*(vig/100)*.82
    r=clamp(r*vm);g=clamp(g*vm);b=clamp(b*vm)

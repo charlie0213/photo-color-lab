@@ -172,8 +172,8 @@ function jpegEncoder(W,H,c,icc,exif){
  if(!ctx||ctx.getImageData(W-1,H-1,1,1).data[0]!==255)throw Error('這台裝置無法建立這麼大的 JPG。請改選 PNG 或 TIFF，仍可保留完整尺寸。')
  return {
   async push(a,rows){
-   let d=new Uint8ClampedArray(W*rows*4)
-   for(let i=0,k=0;i<d.length;i+=4,k+=c){let A=c===4?a[k+3]/255:1;for(let j=0;j<3;j++)d[i+j]=255+(a[k+j]-255)*A;d[i+3]=255}
+   let d=a instanceof Uint8ClampedArray?a:new Uint8ClampedArray(W*rows*4)
+   if(d!==a)for(let i=0,k=0;i<d.length;i+=4,k+=c){let A=c===4?a[k+3]/255:1;for(let j=0;j<3;j++)d[i+j]=255+(a[k+j]-255)*A;d[i+3]=255}
    ctx.putImageData(new ImageData(d,W,rows),0,y);y+=rows
   },
   async finish(){
@@ -187,15 +187,22 @@ async function save({p,max,format:want,withBar}){
  const [x,y]=size(W,H,max),same=x===W&&y===H,kind=want==='auto'?(bits===16&&format==='raw'?'tiff':format):want
  // Nothing was changed: hand back the original file, byte for byte.
  if(neutral(p)&&!hasGeom(p.crop)&&same&&!withBar&&kind===format)return postMessage({blob:file,x:W,y:H,untouched:true})
+ let piece=null
  const wide=kind==='tiff'||kind==='png'&&bits===16,c=hasAlpha?4:3
- const base=same?null:scaled(0,0,W,H,x,y),fetch=(r,n)=>base?base.subarray(r*x*ch,(r+n)*x*ch):region(0,r,x,n)
+ const base=same?null:scaled(0,0,W,H,x,y),fetch=(r,n)=>{
+  if(base)return base.subarray(r*x*ch,(r+n)*x*ch)
+  if(!source)return region(0,r,x,n)
+  // Taking a piece out of a browser-decoded photo is slow on some phones, so take a few large ones.
+  if(!piece||r<piece.r||r+n>piece.r+piece.n){const k=Math.min(y-r,Math.max(n,Math.ceil(4e6/x)));piece={r,n:k,a:region(0,r,x,k)}}
+  return piece.a.subarray((r-piece.r)*x*4,(r-piece.r+n)*x*4)
+ }
  const plain=neutral(p),nr=wantsNoise(p),sigma=nr&&(same?noise.full||=measureNoise(region,W,H,ch):measureNoise(cut(base,x,ch),x,y,ch))
  const g=p.crop||blank().crop,rot=((g.rot||0)%360+360)%360,side=rot===90||rot===270,rw=side?y:x,rh=side?x:y,turned=!!(rot||g.angle||g.flipH||g.flipV)
  const cx=clamp(Math.round((g.x||0)*rw),0,rw-1),cy=clamp(Math.round((g.y||0)*rh),0,rh-1),cw=clamp(Math.round((g.w??1)*rw),1,rw-cx),chh=clamp(Math.round((g.h??1)*rh),1,rh-cy)
  const bar=withBar?Math.max(1,Math.round(Math.min(cw,chh)*.12)):0,outH=chh+bar
  const ex=exifBlock?(kind==='tiff'?exif:patchExif(exifBlock,cw,outH)):null
  const enc=kind==='jpeg'?jpegEncoder(cw,outH,c,icc,ex):kind==='png'?pngEncoder(cw,outH,c,wide?16:8,icc,ex):tiffEncoder(cw,outH,c,icc,ex)
- const STEP=p.ai?512:256,pad=nr?NR_PAD:p.clarity||p.sharpen?2:0,from=turned?0:cy,to=turned?y:cy+chh,all=turned?new (wide?Uint16Array:Uint8Array)(x*y*c):null
+ const STEP=p.ai?512:nr?Math.max(256,Math.min(384,Math.ceil(1.5e6/x))):turned?256:Math.max(48,Math.min(256,Math.ceil(4e5/x))),pad=nr?NR_PAD:p.clarity||p.sharpen?2:0,from=turned?0:cy,to=turned?y:cy+chh,all=turned?new (wide?Uint16Array:Uint8Array)(x*y*c):null
  const busy=[],finish=async()=>{
   const {i,n,work}=busy.shift(),out=await work
   if(turned)all.set(out,i*x*c);else await enc.push(out,n)
@@ -204,7 +211,7 @@ async function save({p,max,format:want,withBar}){
  const ahead=p.ai||plain?1:crew().length+1
  for(let i=from;i<to;i+=STEP){
   const n=Math.min(STEP,to-i),a0=Math.max(0,i-pad),rows=Math.min(y,i+n+pad)-a0
-  const q={p,W:x,H:y,ch,a0,rows,skip:i-a0,n,wide,c,cx:turned?0:cx,cw:turned?x:cw,nr:!!nr&&!p.ai,plain,sigma}
+  const q={p,W:x,H:y,ch,a0,rows,skip:i-a0,n,wide,c,cx:turned?0:cx,cw:turned?x:cw,nr:!!nr&&!p.ai,plain,sigma,screen:kind==='jpeg'&&c===3&&!turned}
   const here=async()=>{let a=fetch(a0,rows);if(p.ai)a=await clean(a,x,rows,ch,p,sigma);return makeStrip(a,q)}
   let work
   if(ahead===1)work=here()
